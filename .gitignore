@@ -47,3 +47,11 @@ Thumbs.db
 /tools/**/[Oo]bj/
 /tools/**/*.dll
 /tools/**/*.exe
+
+# 작업 중 임시 파일(Claude 작업 묶음, 화면 저장, 백업). 결정은 docs/에, 화면은 필요한 것만 docs/로 옮겨 둔다
+/.scratch/*.tar
+/.scratch/*.tar.gz
+/.scratch/backup/
+/.scratch/audio-old/
+/.scratch/captures/
+/Claude outputs/

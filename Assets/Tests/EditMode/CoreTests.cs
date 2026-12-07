@@ -193,4 +193,294 @@ namespace Majungbul.Tests
             Assert.AreEqual(Ending.GaveWay, EndingRule.Decide(true, false, true, true, true, false));
         }
     }
+
+    public class RoomsTests
+    {
+        [Test]
+        public void 방_안쪽_칸은_그_방_이름이다()
+        {
+            Assert.AreEqual("거실", Rooms.NameAt(25, 21));      // 아이 자리 F
+            Assert.AreEqual("현관", Rooms.NameAt(34, 23));      // 주인공 등장 P
+            Assert.AreEqual("복도", Rooms.NameAt(20, 16));      // 사흘째 시작 Q
+            Assert.AreEqual("다용도실", Rooms.NameAt(40, 23));  // 차단기 B
+        }
+
+        [Test]
+        public void 벽과_문틈은_이름이_없고_집_밖은_마당이다()
+        {
+            Assert.IsTrue(Rooms.NameAt(17, 21) == null);        // 불단 방-거실 문틈
+            Assert.IsTrue(Rooms.NameAt(10, 14) == null);        // 안방 문틈
+            Assert.IsTrue(Rooms.NameAt(34, 25) == null);        // 현관문 칸
+            Assert.AreEqual("뒷마당", Rooms.NameAt(6, 4));       // 창고 앞 상자
+            Assert.AreEqual("앞마당", Rooms.NameAt(34, 28));     // 송별불
+        }
+    }
+
+    public class NoiseBudgetTests
+    {
+        [Test]
+        public void 같은_물건은_한_밤에_한_번만_쓸_수_있다()
+        {
+            var b = new NoiseBudget();
+            Assert.IsTrue(b.Spend("tv"));
+            Assert.IsFalse(b.Spend("tv"));
+            Assert.IsTrue(b.Spend("radio"));
+            Assert.IsTrue(b.IsSpent("tv"));
+            Assert.IsFalse(b.IsSpent("clock"));
+            Assert.AreEqual(2, b.SpentCount);
+        }
+
+        [Test]
+        public void 밤이_바뀌면_다시_쓸_수_있고_빈_id는_쓰지_못한다()
+        {
+            var b = new NoiseBudget();
+            b.Spend("tv");
+            b.Reset();
+            Assert.IsFalse(b.IsSpent("tv"));
+            Assert.IsTrue(b.Spend("tv"));
+            Assert.IsFalse(b.Spend(""));
+            Assert.IsFalse(b.Spend(null));
+        }
+    }
+
+    public class KnockNightTests
+    {
+        [Test]
+        public void 막든_열리든_다음으로_넘어가고_횟수를_따로_센다()
+        {
+            var k = new KnockNight(5);
+            k.Resolve(true); k.Resolve(false); k.Resolve(true);
+            Assert.AreEqual(3, k.Index);
+            Assert.AreEqual(2, k.Blocked);
+            Assert.AreEqual(1, k.Opened);
+            Assert.IsFalse(k.Done);
+            k.Resolve(true); k.Resolve(false);
+            Assert.IsTrue(k.Done);
+            k.Resolve(false);                                   // 끝난 뒤에는 세지 않는다
+            Assert.AreEqual(5, k.Index);
+            Assert.AreEqual(2, k.Opened);
+        }
+
+        [Test]
+        public void 노크_간격은_뒤로_갈수록_줄고_최소값에서_멈춘다()
+        {
+            var k = new KnockNight(5);
+            Assert.AreEqual(5f, k.GapBeforeNext(5f, 0.8f, 2f), 1e-4f);
+            k.Resolve(true); k.Resolve(true);
+            Assert.AreEqual(3.4f, k.GapBeforeNext(5f, 0.8f, 2f), 1e-4f);
+            k.Resolve(true); k.Resolve(true);
+            Assert.AreEqual(2f, k.GapBeforeNext(5f, 0.8f, 2f), 1e-4f);
+        }
+
+        [Test]
+        public void 이어_하기는_앞선_결과에서_시작한다()
+        {
+            var k = new KnockNight(5, 3, 2);
+            Assert.IsTrue(k.Done);
+            Assert.AreEqual(3, k.Blocked);
+            Assert.AreEqual(2, k.Opened);
+        }
+
+        [Test]
+        public void 문을_연_횟수만큼_그것이_빨라진다()
+        {
+            Assert.AreEqual(3f, ChaseRule.Speed(3f, 0.35f, 0), 1e-4f);
+            Assert.AreEqual(4.05f, ChaseRule.Speed(3f, 0.35f, 3), 1e-4f);
+            Assert.AreEqual(3f, ChaseRule.Speed(3f, 0.35f, -2), 1e-4f);
+            Assert.AreEqual(4.6f, ChaseRule.Speed(3f, 0.35f, 7, 4.6f), 1e-4f);    // 상한
+            Assert.AreEqual(3.7f, ChaseRule.Speed(3f, 0.35f, 2, 4.6f), 1e-4f);
+        }
+    }
+
+    public class FireClockTests
+    {
+        [Test]
+        public void 타는_동안에만_줄고_다_탄_순간에만_true다()
+        {
+            var f = new FireClock(10f);
+            Assert.IsFalse(f.Tick(4f, true));
+            Assert.IsFalse(f.Tick(4f, false));                  // 멈춘 동안은 줄지 않는다
+            Assert.AreEqual(6f, f.Left, 1e-4f);
+            Assert.AreEqual(0.6f, f.Fraction, 1e-4f);
+            Assert.IsTrue(f.Tick(7f, true));
+            Assert.IsTrue(f.Expired);
+            Assert.IsFalse(f.Tick(1f, true));                   // 한 번만 알린다
+        }
+
+        [Test]
+        public void 최소_시간은_모자랄_때만_채우고_꺼진_불은_살리지_않는다()
+        {
+            var f = new FireClock(100f);
+            f.Tick(70f, true);
+            f.EnsureAtLeast(60f);
+            Assert.AreEqual(60f, f.Left, 1e-4f);
+            f.EnsureAtLeast(20f);
+            Assert.AreEqual(60f, f.Left, 1e-4f);
+            f.Tick(100f, true);
+            f.EnsureAtLeast(30f);
+            Assert.IsTrue(f.Expired);
+        }
+    }
+
+    public class DangerTests
+    {
+        [Test]
+        public void 가까울수록_1에_가깝고_멀면_0이다()
+        {
+            Assert.AreEqual(1f, Danger.Level(2, 3, 12), 1e-4f);
+            Assert.AreEqual(1f, Danger.Level(3, 3, 12), 1e-4f);
+            Assert.AreEqual(0.5f, Danger.Level(7, 3, 11), 1e-4f);
+            Assert.AreEqual(0f, Danger.Level(12, 3, 12), 1e-4f);
+            Assert.AreEqual(0f, Danger.Level(40, 3, 12), 1e-4f);
+        }
+
+        [Test]
+        public void 심장_소리_간격은_가까울수록_짧다()
+        {
+            Assert.AreEqual(1.1f, Danger.BeatInterval(0f, 1.1f, 0.35f), 1e-4f);
+            Assert.AreEqual(0.35f, Danger.BeatInterval(1f, 1.1f, 0.35f), 1e-4f);
+            Assert.AreEqual(0.725f, Danger.BeatInterval(0.5f, 1.1f, 0.35f), 1e-4f);
+        }
+    }
+
+    public class RoomLightsTests
+    {
+        [Test]
+        public void 첫날에는_아이가_있는_방만_밝고_가_본_방은_어둑하다()
+        {
+            Assert.AreEqual(RoomLight.Lit, RoomLights.Level("거실", "거실", "거실", false, 1, true));
+            Assert.AreEqual(RoomLight.Dark, RoomLights.Level("부엌", "거실", "거실", false, 1, true));
+            Assert.AreEqual(RoomLight.Dim, RoomLights.Level("부엌", "거실", "거실", true, 1, true));
+            Assert.AreEqual(RoomLight.Lit, RoomLights.Level("부엌", "거실", "부엌", false, 1, true));   // 아이가 소리를 따라 간 방
+            Assert.AreEqual(RoomLight.Lit, RoomLights.Level("거실", "거실", "부엌", false, 1, true));   // 아이 자리는 그대로 밝다
+        }
+
+        [Test]
+        public void 둘째_밤부터는_모든_방이_어둑하고_전기가_나가면_모두_꺼진다()
+        {
+            Assert.AreEqual(RoomLight.Dim, RoomLights.Level("안방", "거실", "거실", false, 2, true));
+            Assert.AreEqual(RoomLight.Dark, RoomLights.Level("거실", "거실", "거실", true, 3, false));
+            Assert.AreEqual(RoomLight.Dark, RoomLights.Level(null, "거실", "거실", true, 3, true));
+        }
+    }
+
+    public class SoundChainTests
+    {
+        // 아래 줄이 복도, 윗줄에 소리 물건 a b c 가 6칸 간격으로 놓여 있다. 아이는 P에서 시작하고 목적지는 c.
+        const string Map =
+            "####################\n" +
+            "#.....a.....b.....c#\n" +
+            "#P.................#\n" +
+            "####################\n";
+
+        static GridMap Make(out Cell child, out Cell[] sources)
+        {
+            var m = new GridMap(Map, "abc");
+            m.TryMarker('P', out child);
+            m.TryMarker('a', out var a); m.TryMarker('b', out var b); m.TryMarker('c', out var c);
+            sources = new[] { a, b, c };
+            return m;
+        }
+
+        [Test]
+        public void 가까운_물건부터_이어서_목적지까지_간다()
+        {
+            var m = Make(out var child, out var src);
+            Assert.AreEqual(0, SoundChain.Next(m, child, src, 2, 6, out int left));   // a(5걸음) → b(6) → c(6)
+            Assert.AreEqual(3, left);
+        }
+
+        [Test]
+        public void 더_멀리_들리면_사슬이_짧아진다()
+        {
+            var m = Make(out var child, out var src);
+            Assert.AreEqual(1, SoundChain.Next(m, child, src, 2, 11, out int left));  // b(11) → c(6). a에서는 c가 12걸음이라 안 들린다
+            Assert.AreEqual(2, left);
+            Assert.AreEqual(2, SoundChain.Next(m, child, src, 2, 17, out left));      // c가 바로 들린다
+            Assert.AreEqual(1, left);
+        }
+
+        [Test]
+        public void 아이가_옮겨_가면_다음_물건이_바뀐다()
+        {
+            var m = Make(out _, out var src);
+            Assert.AreEqual(1, SoundChain.Next(m, new Cell(6, 1), src, 2, 6, out int left));   // a 옆에 선 아이: 이제 b 차례
+            Assert.AreEqual(2, left);
+            Assert.AreEqual(2, SoundChain.Next(m, new Cell(12, 1), src, 2, 6, out left));      // b 옆: 목적지 c
+            Assert.AreEqual(1, left);
+        }
+
+        [Test]
+        public void 이을_수_없으면_없다고_답한다()
+        {
+            var m = Make(out var child, out var src);
+            Assert.AreEqual(-1, SoundChain.Next(m, child, src, 2, 4, out int left));   // 가장 가까운 a도 5걸음
+            Assert.AreEqual(-1, left);
+            Assert.AreEqual(-1, SoundChain.Next(m, child, src, 5, 6, out left));       // 목적지 번호가 범위 밖
+            Assert.AreEqual(-1, SoundChain.Next(m, child, new[] { src[0], src[2] }, 1, 6, out left));   // b가 없으면 a에서 c로 못 잇는다
+        }
+
+        [Test]
+        public void 들림_판정은_아이의_듣기_규칙과_같다()
+        {
+            // 벽을 돌아가야 하는 지도(GridMapTests의 지도). 모든 칸·모든 거리에서 TryNearestNeighbor 판정과 같아야 한다
+            var m = new GridMap("#######\n#.....#\n#.#T#.#\n#P...G#\n#######\n", "T");
+            m.TryMarker('T', out var t);
+            for (int x = 0; x < m.Width; x++)
+                for (int y = 0; y < m.Height; y++)
+                {
+                    var from = new Cell(x, y);
+                    if (!m.IsWalkable(from)) continue;
+                    var dist = m.DistancesFrom(from);
+                    for (int range = 0; range <= 8; range++)
+                    {
+                        bool expect = m.TryNearestNeighbor(t, from, out var stand, out int len) && len <= range;
+                        bool got = SoundChain.Hears(m, dist, from, t, range, out var stand2);
+                        Assert.AreEqual(expect, got);
+                        if (expect) Assert.AreEqual(stand, stand2);
+                    }
+                }
+        }
+
+        [Test]
+        public void 거리표는_막힌_칸과_닿지_않는_칸을_빼고_센다()
+        {
+            var m = new GridMap("#######\n#.....#\n#.#T#.#\n#P...G#\n#######\n", "T");
+            m.TryMarker('P', out var p); m.TryMarker('G', out var g); m.TryMarker('T', out var t);
+            var dist = m.DistancesFrom(p);
+            Assert.AreEqual(0, dist[p.X, p.Y]);
+            Assert.AreEqual(4, dist[g.X, g.Y]);
+            Assert.AreEqual(-1, dist[t.X, t.Y]);       // 가구 칸
+            Assert.AreEqual(-1, dist[0, 0]);           // 벽
+        }
+    }
+
+    public class SliceRuleTests
+    {
+        [Test]
+        public void 전기를_되살리면_빼앗은_불이고_그_전에는_진행_중이다()
+        {
+            Assert.AreEqual(Ending.None, SliceRule.Decide(false, 0, 2));
+            Assert.AreEqual(Ending.None, SliceRule.Decide(false, 1, 2));
+            Assert.AreEqual(Ending.StolenFire, SliceRule.Decide(true, 0, 2));
+            Assert.AreEqual(Ending.StolenFire, SliceRule.Decide(true, 1, 2));   // 한 번 빼앗겼어도 되살리면 성공
+        }
+
+        [Test]
+        public void 아이가_창에_정해진_횟수만큼_닿으면_남은_자리다()
+        {
+            Assert.AreEqual(Ending.GaveWay, SliceRule.Decide(false, 2, 2));
+            Assert.AreEqual(Ending.GaveWay, SliceRule.Decide(true, 2, 2));      // 실패가 먼저다
+            Assert.AreEqual(Ending.None, SliceRule.Decide(false, 5, 0));        // 0이면 실패 조건을 쓰지 않는다
+        }
+
+        [Test]
+        public void 마중불이_다_타면_꺼진_불이다()
+        {
+            Assert.AreEqual(Ending.FireOut, SliceRule.Decide(false, 0, 2, true));
+            Assert.AreEqual(Ending.FireOut, SliceRule.Decide(false, 1, 2, true));
+            Assert.AreEqual(Ending.StolenFire, SliceRule.Decide(true, 0, 2, true));   // 같은 순간이면 되살린 쪽이 먼저다
+            Assert.AreEqual(Ending.GaveWay, SliceRule.Decide(false, 2, 2, true));     // 창을 열어 준 쪽이 가장 먼저다
+        }
+    }
 }

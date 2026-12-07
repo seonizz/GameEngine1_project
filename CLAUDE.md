@@ -10,8 +10,10 @@
 - `docs/gdd-v2.md` — 최종 상세 GDD의 원본(작성 예정). 파일명의 v2는 문서 판 번호이고 내용은 v3 설계(ADR 0005~0007) 기준이다. 규칙이 바뀌면 이 파일, 관련 ADR, 제작 기록의 변경 이력을 함께 갱신한다.
 - `docs/production-log.md` — 제작 기록(변경 이력, AI 활용, 검증 상태). 수업 최종 제출물.
 - `docs/course-requirements.md` — 수업 8주차 GDD 가이드의 필수 항목·평가 기준과 현재 충족 상태.
+- `docs/art-plan.md` — 아트 기획(규격 제안, 만들 것 목록, 제작 순서·일정). 초안이며 방향 확정본은 `.scratch/art/art-direction.md`에 쓴다.
+- `docs/audio-plan.md` — 소리 기획(효과음·음악 id 목록, 규격, 일정). 소리 파일 이름은 이 문서의 id를 따른다.
 - `docs/improvement-candidates.md` — 고도화 후보와 결정 상태. `docs/roadmap.md` — 수업 주차에 맞춘 일정과 남은 티켓.
-- `docs/adr/` — 결정 기록(변경 이력의 근거). 0001~0004는 v1·v2 기록(대체됨), 현재 설계는 0005·0006·0007.
+- `docs/adr/` — 결정 기록(변경 이력의 근거). 0001~0004는 v1·v2 기록(대체됨), 현재 설계는 0005~0024.
 - 작성 예정: `docs/research/`(출처가 달린 조사 결과, 에셋은 `docs/research/assets.md`), `GLOSSARY.md`(용어집). 만들기 전까지 코드 이름은 story.md와 아래 용어를 따른다.
 
 ## 환경
@@ -20,9 +22,19 @@
 - 네임스페이스 `Majungbul`(규칙 `Majungbul.Core`, 런타임 `Majungbul.House`). 쫓아오는 "그것"(아이의 진짜 부모, v2까지의 "기다리는 이")의 코드 이름은 `Watcher`.
 
 ## 현재 코드 상태
-- 현재 게임은 탑다운 프로토타입이다(ADR 0005~0007). 규칙 `Assets/Scripts/Core/Grid.cs`(GridMap·Dir4·Gaze·HoldTimer·EndingRule), 런타임 `Assets/Scripts/House/`(진행은 `HouseFlow`), 메뉴 `Majungbul ▸ Build House Prototype` → `Assets/Scenes/House.unity`. 48×32 문자 지도와 소품·조사 문장 표는 `Assets/Editor/HouseSceneBuilder.cs`에 있다.
-- 진행(`HousePhase`): 오프닝 → 첫날(소리·찻잔으로 아이가 물건 3개를 알아채게 함) → 둘째 날(노크 3번. 막든 열리든 다음으로 넘어가고, 연 횟수만큼 사흘째 추적이 빨라짐) → 사흘째(쫓김, 붙잡히면 문밖으로 내쳐짐) → 불단 사진을 세우면 반전 → 송별불 180초 동안 결말 4종(배웅·빼앗은 불·남은 자리·꺼진 불, `EndingRule`). 반전 후 상자를 열면 아이가 상자로 오고 불 타이머가 멈춘다.
-- UI: 왼쪽 위 목표 줄, 앞 칸 E 안내, 오른쪽 위 미니맵(M 토글, 목표 점 깜빡임, 쫓아오는 그것은 표시하지 않음), R 처음부터. 아트는 도형(`Assets/Prototype/Art`), 소리는 코드 생성(`HouseAudio.cs`).
+- 현재 게임은 탑다운 프로토타입이다(ADR 0005~0007). 규칙 `Assets/Scripts/Core/Grid.cs`(GridMap·Dir4·Gaze·HoldTimer·EndingRule)·`Night.cs`(NoiseBudget·KnockNight·ChaseRule·FireClock·Danger, ADR 0011)·`Rooms.cs`(방 구역 이름)·`SoundChain.cs`(정전 때 지금 울릴 물건, ADR 0020), 런타임 `Assets/Scripts/House/`(진행은 `HouseFlow`), 메뉴 `Majungbul ▸ Build House Prototype` → `Assets/Scenes/House.unity`. 48×32 문자 지도와 소품·조사 문장 표는 `Assets/Editor/HouseSceneBuilder.cs`에 있다.
+- 진행(`HousePhase`, ADR 0011~0013 반영): 타이틀 메뉴(처음부터·이어서·도움말, 배경 `Assets/Art/UI/title.png`) → 서사 카드 1장(오봉) → 오프닝 컷신(글 없이 인물의 움직임으로 규칙을 보여 줌, E 건너뛰기) → 첫날(소리·찻잔으로 아이가 물건 3개를 알아채게 함) → 둘째 날(노크 5번, 간격이 줄어듦. 막든 열리든 다음으로 넘어가고, 연 횟수만큼 사흘째 추적이 빨라짐) → 15일(달라진 것 5개 중 3개 조사 → 정전, 창밖의 그것이 아이를 부르는 동안 소리 사슬로 아이를 차단기까지) → 사흘째(송별불 240초가 밤 내내 줄어듦. 쫓김, 그것이 가까우면 심장 소리. 붙잡히면 문밖으로 내쳐짐. 반전 전에 불이 꺼지면 그 밤을 다시 시작) → 불단 사진을 E 1.5초 눌러 세우면 반전 → 남은 불 동안 결말 4종(배웅·빼앗은 불·남은 자리·꺼진 불, `EndingRule`). 반전 후 상자를 열면 아이가 상자로 오고 불 타이머가 멈춘다. 소리 물건은 한 밤에 한 번만 아이를 부른다(첫날·둘째 날. 정전에는 다시 쓸 수 있다, ADR 0016). 소리 고리는 아이에게 들리는 물건에만 뜬다. 공포 연출(놀람·발소리·떨리는 불빛)은 ADR 0016. 씬을 다시 불러와도 남는 상태는 `HouseSession`(밤 번호, 노크 결과, 본 결말).
+- 그림·소리 파일 대체(11/23, Unity 확인 전): `Assets/Art/Props/<소품 id>.png`, `Assets/Art/Actors/<인물>_<방향>.png`, `Assets/Audio/{Sfx,Ambience,Music}/<id>.*`가 있으면 씬 빌더가 연결하고, 없으면 도형·코드 생성 소리를 쓴다. 파일을 넣은 뒤에는 씬을 다시 만든다. 그림 검사·가공은 `python3 tools/art/art.py`.
+- 연출 비교(수업 12주차): `HouseFlow.noiseFeedback`(None·RingBurst·FlyToChild)과 `HouseFx`. 연출은 판정을 바꾸지 않는다.
+- 지도의 `=` 는 막힌 칸이다: 여러 칸짜리 가구의 나머지 칸(빌더 `PropExtends`)이거나 조사할 수 없는 꾸밈 가구(빌더 `Decor` 표). 지도 검사가 표와 지도를 맞춰 본다. 가구·인물은 칸의 세로 위치로 그리는 순서를 정한다(`HouseActor.DepthOrder`). 집 전체를 조명 없이 한 장으로 보려면 `python3 tools/art/preview.py out.png`.
+- UI: 왼쪽 위 목표 줄, 앞 칸 E 안내, 오른쪽 위 미니맵(M 토글, 목표 점 깜빡임, 쫓아오는 그것은 표시하지 않음), 송별불 막대, 누르고 있기 막대, 타이틀 화면, Esc 일시 정지(Q 끝내기), R 이 밤부터 다시, Shift+R 처음부터. Editor 확인용 키: F2·F3·F4(밤 건너뛰기), F6(그것 30초 멈춤). 일시 정지 메뉴의 "저장하기"는 지금 밤을 남긴다(ADR 0014·0017). 그림은 `Assets/Art/`, 없으면 도형(`Assets/Prototype/Art`). 소리는 `Assets/Audio/`의 파일(음악 4·풀벌레 1·효과음 15, ADR 0014·0018), 없는 id는 코드 생성(`HouseAudio.cs`).
+- 방 조명(ADR 0015): 규칙 `Core/RoomLight.cs`(아이가 있는 방만 밝음 → 가 본 방은 어둑함 → 둘째 밤부터 모두 어둑함, 정전 때 꺼짐), 표현 `HouseRoomLights`(방 구역 `Rooms`마다 조명 하나, 씬 빌더가 만든다). 인물은 `HouseActorPop`(윤곽·자체 밝기·그림자)으로 배경과 구분한다. 목표는 `ui.SetGoal("제목 (n/m)|도움말")` 한 문자열로 쓰고 목표 창이 나눠 보인다. 불꽃·등롱 불빛·창틀 그림은 `python3 tools/art/draw_fx.py`로 그린다.
+- 정전 길 안내·밝기·들림 표시(ADR 0020): `HouseFlow.UpdateGuide`가 `Core.SoundChain.Next`로 "지금 울릴 물건"을 정해 `HouseBeacon`(빛·고리·마름모)·미니맵·목표 창에 보인다. 앞 칸 안내는 `NoisePrompt`가 "아이 부르기 / 소리 내기 (아이에게 안 들림)"로 나누고, 누른 결과는 `ui.ShowNotice` 한 줄로 알린다. 밝기 상수는 씬 빌더의 `GlobalLight`·`PlayerLight*`와 `HouseRoomLights`·`HousePost`·`HouseFlow.blackoutDim`.
+- 분량(ADR 0023): 기본은 3~5분 한 판이다(`HouseFlow.shortSlice`). 알리기(3개) → 같은 밤에 정전 → 결말 3종(`Core/SliceRule.cs`: 전기를 되살리면 "빼앗은 불", 아이가 창에 두 번 닿으면 "남은 자리", 마중불 180초가 다 타면 "꺼진 불"). 아래 "진행(`HousePhase`)"의 네 밤짜리는 `shortSlice`를 끄면 돈다. 귀신 얼굴은 얼굴을 덮은 흰 천이다(노 가면 아님).
+- 화면 분위기(ADR 0022): 검정 + 붉은 촛불빛(Shadow Corridor 참고). 색·세기는 씬 빌더의 `GlobalLight`와 인물 빛, `HouseRoomLights`, `HousePost`에 있다. UI 그림은 `python3 tools/art/draw_ui.py`로 다시 그린다(ADR 0024: 먹색·뼈색·불씨 빨강, 1픽셀 선. `recolor_ui.py`는 더 쓰지 않는다). 시스템 글자는 픽셀 글꼴(`HouseUI.uiFontAsset`, `Px`), 이야기 글은 바탕체.
+- 공포 그림·로고·HUD(ADR 0021): 화면 가득 뜨는 그림은 `HouseUI.scareArt`(0 얼굴, 1 창밖의 형체, 2 뻗는 손)이고 번쩍은 `ScareFace`, 천천히 뜨는 컷인은 `ShowCg`·`HideCg`. 타이틀 로고는 `python3 tools/art/draw_logo.py <일본어 글꼴> <한글 글꼴>`로 그린 그림(`titleLogo`)이고 제목 글꼴은 타이틀에서만 쓴다. 목표는 한 줄 띠 + 몇 초 뒤 사라지는 도움말 한 줄. 에디터 전용 F7(15일 밤 바로 정전)·F9(화면을 `.scratch/captures/`에 저장).
+- UI(ADR 0017 배치·동작, ADR 0019 생김새: 매끈한 먹색 면 + 샴페인 금색 가는 선, 화면 픽셀과 1:1인 그림, 제목 글꼴 Diphylleia·본문 글꼴 Gowun Batang, 결말 그림 `Assets/Art/UI/ending_*.png`): 그림 한 벌은 `python3 tools/art/draw_ui.py`로 그리고 씬 빌더의 `SetSkin`이 `HouseUI`에 연결한다(9조각 테두리 값은 두 곳을 함께 고친다). 창은 `Panel`, 띠·막대는 `Skinned`, 그림 한 장은 `Icon`, 키 모양은 `Keycap`, 글은 `Label`(그림자 기본)로 만든다. 일시 정지 메뉴 입력은 `HouseUI.PauseTick`이 받고 `HouseFlow.UpdatePause`가 실행한다.
+- 화면 연출(ADR 0014, 규칙과 무관): 후처리 `HousePost`(카메라에 붙고 URP Volume을 실행할 때 만든다), 흔들림·확대 `HouseCamera.Shake/Zoom`, 불빛 흔들림 `HouseFlicker`, 대사 글자 찍힘 `HouseUI.Say`. 음악은 구간별로 바뀐다(`HouseFlow.MusicIdFor`). 집 안 음악은 `python3 tools/audio/synth_bgm_game.py out.wav`로 다시 만들 수 있다.
 - 검증 상태: 상세는 `docs/production-log.md`. Unity Test Runner 통과와 미니맵 실행은 아직 확인되지 않았다. Windows 빌드는 없다.
 - 측면 프로토타입(`GameFlow` 등, 메뉴 `Majungbul ▸ Build Prototype Scene` → `Mukaebi.unity`)은 v1 기준이며 참고용으로만 남긴다. 고치지 않는다.
 
@@ -51,6 +63,6 @@
 ## 작업 방식
 - 이슈 트래커: GitHub Issues (저장소 `seonizz/GameEngine1_project`). 남은 티켓 목록은 `docs/roadmap.md`.
 - 티켓 하나 = 커밋 하나. 커밋 전 EditMode 테스트 통과.
-- 범위 밖: 마을 탐색, 2층·여러 스테이지, 인벤토리·물건 운반, 상점, 저장, 자유 물리 조작, 회상 장면, 안내서 위조, 멀티플레이. 한 집 안의 여러 방과 그것(Watcher) 1명의 격자 추적은 허용한다(ADR 0005).
+- 범위 밖: 마을 탐색, 2층·여러 스테이지, 인벤토리·물건 운반, 상점, 저장(타이틀의 "이어서"가 쓰는 밤 번호와 노크 결과만 PlayerPrefs에 남긴다. 밤 안의 위치는 남기지 않는다. ADR 0013·0014), 자유 물리 조작, 회상 장면, 안내서 위조, 멀티플레이. 한 집 안의 여러 방과 그것(Watcher) 1명의 격자 추적은 허용한다(ADR 0005).
 - AI 활용은 `docs/production-log.md`에 "도구 / 사용 범위 / 직접 수정·검증한 내용"으로 남긴다(수업 요구). 직접 하지 않은 수정·검증을 했다고 쓰지 않는다.
 - 답변과 문서는 한국어로 쓴다.

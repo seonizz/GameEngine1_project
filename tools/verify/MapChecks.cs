@@ -16,6 +16,9 @@
 //      소리 물건(종류 Noise·Door·Trunk) 수 + 찻잔(닿으면 1) >= noticeNeeded.
 //   5. 둘째 날 노크: 문이 닫힌 상태에서 아이가 F에서 KnockOrder 의 각 대상 옆까지 걸어갈 수 있고,
 //      그 대상 바로 바깥에 그것(Watcher)이 설 마당 칸이 있다.
+//   6. 8월 15일 정전(ADR 0009): 문이 닫힌 상태에서, 아이 자리 F에서 시작해 주인공이 닿는 소리 물건을
+//      hearingRange 안에서 하나씩 이어 내면 아이가 차단기(breaker) 옆까지 가는가. 가장 짧은 사슬을 보인다.
+//      차단기가 F에서 바로 들리면(사슬 1고리) 구간이 너무 쉬우므로 실패로 본다.
 //
 // 한계: 인물이 서 있는 칸(SetBlocked)은 막지 않는다. 씬 Inspector 에서 hearingRange·noticeNeeded 를 바꿨다면
 // 그 값이 아니라 코드 기본값으로 검사한다(씬 빌더는 이 두 값을 덮어쓰지 않는다).
@@ -100,7 +103,7 @@ public static class MapChecks
 
         // ── 1. 지도·소품 표 일치 ──
         Console.WriteLine("[1] 지도·소품 표 일치");
-        const string structural = "#., wDES";        // 벽·바닥·마당·창·문·창고
+        const string structural = "#., wDES=";       // 벽·바닥·마당·창·문·창고·막힌 칸(큰 가구의 나머지 칸, 꾸밈 가구)
         const string markers = "PQFGVYX";
         var tableChars = new HashSet<char>(propTable.Keys.Cast<char>());
         var absent = tableChars.Where(ch => map.Markers(ch).Count == 0).ToList();
@@ -121,6 +124,36 @@ public static class MapChecks
         Check(knockMissing.Count == 0, "KnockOrder 의 대상이 모두 지도에 있다", string.Join(", ", knockMissing));
         var notBlocking = props.Where(p => p.Ch != 'w' && p.Kind != HousePropKind.Door && blocking.IndexOf(p.Ch) < 0).Select(p => p.Ch).Distinct().ToList();
         Check(notBlocking.Count == 0, "문을 뺀 소품 문자가 모두 Blocking 에 있다(가구 칸을 밟고 지나가지 않음)", notBlocking.Count == 0 ? "" : "Blocking 에 없음: " + new string(notBlocking.ToArray()));
+
+        // '=' 칸이 빌더의 두 칸짜리 가구(PropExtends)·막힌 꾸밈 가구(Decor)와 정확히 맞는가
+        var expectEq = new HashSet<string>();
+        var extends = (IDictionary)builder.GetField("PropExtends", Any).GetValue(null);
+        foreach (DictionaryEntry kv in extends)
+        {
+            foreach (var v in (Array)kv.Value)
+            {
+                var vt = v.GetType();
+                int dx = (int)vt.GetField("x").GetValue(v), drow = (int)vt.GetField("y").GetValue(v);
+                foreach (var c in map.Markers((char)kv.Key)) expectEq.Add((c.X + dx) + "," + (H - 1 - c.Y + drow));
+            }
+        }
+        var decorBad = new List<string>();
+        foreach (var d in (Array)builder.GetField("Decor", Any).GetValue(null))
+        {
+            var dt = d.GetType();
+            int x = (int)dt.GetField("X").GetValue(d), row = (int)dt.GetField("Row").GetValue(d), w = (int)dt.GetField("W").GetValue(d);
+            bool blocks = (bool)dt.GetField("Blocks").GetValue(d);
+            for (int i = 0; i < w; i++)
+            {
+                if (blocks) expectEq.Add((x + i) + "," + row);
+                else if (blocking.IndexOf(map.TileAt(new Cell(x + i, H - 1 - row))) >= 0 && map.TileAt(new Cell(x + i, H - 1 - row)) != '#')
+                    decorBad.Add((string)dt.GetField("Art").GetValue(d) + "(" + (x + i) + "," + row + ")");
+            }
+        }
+        var actualEq = new HashSet<string>(map.Markers('=').Select(c => c.X + "," + (H - 1 - c.Y)));
+        var eqDiff = expectEq.Except(actualEq).Select(k => "지도에 없음 " + k).Concat(actualEq.Except(expectEq).Select(k => "표에 없음 " + k)).ToList();
+        Check(eqDiff.Count == 0, $"막힌 칸(=) {actualEq.Count}개가 PropExtends·Decor 표와 맞는다", string.Join(" / ", eqDiff));
+        Check(decorBad.Count == 0, "밟는 장식(깔개·디딤돌)이 가구 칸과 겹치지 않는다", string.Join(" ", decorBad));
 
         // ── 2. 문 둘 다 열림 ──
         Console.WriteLine("[2] 문 둘 다 열림: P에서 모든 소품·표식에 닿는가");
@@ -173,6 +206,99 @@ public static class MapChecks
             bool go = map.TryNearestNeighbor(t.Cell, F, out _, out int len);
             bool outside = Enumerable.Range(0, 4).Select(i => t.Cell + Dir4Util.Delta((Dir4)i)).Any(n => map.TileAt(n) == ',' && map.IsWalkable(n));
             Check(go && outside, $"{id}{Show(t.Cell, H)}", (go ? "아이 " + len + "걸음" : "아이가 못 감") + (outside ? ", 바깥 칸 있음" : ", 그것이 설 바깥 칸 없음"));
+        }
+
+        // 한 밤에 한 번 규칙(ADR 0011): 노크마다 서로 다른 물건으로 막을 수 있어야 한다.
+        var noisy = props.Where(p => (p.Kind == HousePropKind.Noise || p.Kind == HousePropKind.Door) && Reach(map, p.Cell, P)).ToList();
+        var fromSeat = noisy.Where(p => map.TryNearestNeighbor(p.Cell, F, out _, out int l) && l <= hearingRange).Select(p => p.Id).ToList();
+        // ADR 0016에서 노크를 5번으로 줄여, 자리에서 들리는 물건만으로도 다 막을 수 있게 했다(난이도 완화).
+        Check(fromSeat.Count >= knockOrder.Length, $"자리에서 들리는 물건 {fromSeat.Count}개 ≥ 노크 {knockOrder.Length}번 (멀리 가지 않아도 다 막을 수 있다)",
+              string.Join(",", fromSeat));
+        var options = new List<List<string>>();
+        foreach (var id in knockOrder)
+        {
+            var t = props.FirstOrDefault(p => p.Id == id);
+            var set = new List<string>();
+            if (t.Id != null && map.TryNearestNeighbor(t.Cell, F, out var stand, out _))
+            {
+                var path = new List<Cell> { F };
+                var at = F;
+                while (at != stand && map.TryNextStep(at, stand, out var nx) && path.Count < 400) { at = nx; path.Add(at); }
+                foreach (var p in noisy)
+                    if (p.Id != id && path.Any(c => map.TryNearestNeighbor(p.Cell, c, out _, out int l) && l <= hearingRange)) set.Add(p.Id);
+            }
+            options.Add(set);
+            Console.WriteLine($"       {id,-17} 길목에서 들리는 물건 {set.Count}개: {string.Join(",", set)}");
+        }
+        var owner = new Dictionary<string, int>();
+        Func<int, HashSet<string>, bool> assign = null;
+        assign = (k, seen) =>
+        {
+            foreach (var pid in options[k])
+            {
+                if (!seen.Add(pid)) continue;
+                if (!owner.ContainsKey(pid) || assign(owner[pid], seen)) { owner[pid] = k; return true; }
+            }
+            return false;
+        };
+        int matched = Enumerable.Range(0, options.Count).Count(k => assign(k, new HashSet<string>()));
+        Check(matched == knockOrder.Length, $"노크 {knockOrder.Length}번을 서로 다른 물건으로 모두 막을 수 있다",
+              matched + "번까지 가능: " + string.Join(" ", owner.OrderBy(kv => kv.Value).Select(kv => knockOrder[kv.Value] + "←" + kv.Key)));
+
+        // ── 6. 8월 15일 정전: 소리 사슬로 아이를 차단기까지 ──
+        Console.WriteLine("[6] 15일 정전: F에서 소리를 이어 내 아이가 차단기까지 가는가");
+        var breaker = props.FirstOrDefault(p => p.Id == "breaker");
+        if (breaker.Id == null) Check(false, "차단기(breaker)가 소품 표·지도에 있다");
+        else
+        {
+            var sounds = props.Where(p => (p.Kind == HousePropKind.Noise || p.Kind == HousePropKind.Door || p.Kind == HousePropKind.Trunk)
+                                          && Reach(map, p.Cell, P)).ToList();
+            // 너비 우선: 상태 = 아이가 서 있는 칸, 간선 = 그 칸에서 들리는 소리 물건 옆 칸
+            var prev = new Dictionary<Cell, KeyValuePair<Cell, string>>();
+            var seen = new HashSet<Cell> { F };
+            var queue = new Queue<Cell>();
+            queue.Enqueue(F);
+            List<string> chain = null;
+            while (queue.Count > 0 && chain == null)
+            {
+                var at = queue.Dequeue();
+                foreach (var sp in sounds)
+                {
+                    if (!map.TryNearestNeighbor(sp.Cell, at, out var stand, out int len) || len > hearingRange) continue;
+                    if (sp.Id == "breaker")
+                    {
+                        chain = new List<string> { sp.Id + "(" + len + ")" };
+                        for (var c = at; c != F; c = prev[c].Key) chain.Insert(0, prev[c].Value);
+                        break;
+                    }
+                    if (!seen.Add(stand)) continue;
+                    prev[stand] = new KeyValuePair<Cell, string>(at, sp.Id + "(" + len + ")");
+                    queue.Enqueue(stand);
+                }
+            }
+            Check(chain != null, "아이를 차단기" + Show(breaker.Cell, H) + "까지 이끌 수 있다",
+                  chain == null ? "어떤 소리 사슬로도 닿지 않음" : "가장 짧은 사슬 " + string.Join(" → ", chain) + " (괄호는 걸음 수)");
+            Check(chain == null || chain.Count >= 2, "차단기가 F에서 바로 들리지 않는다(사슬 2고리 이상)", chain == null ? "" : chain.Count + "고리");
+
+            // 게임의 길 안내(ADR 0020)가 쓰는 Core.SoundChain 을 그대로 따라가 본다: 안내대로 울리면 차단기에 닿는가, 횟수가 가장 짧은 사슬과 같은가
+            var cells = sounds.Select(p => p.Cell).ToList();
+            int goalIndex = sounds.FindIndex(p => p.Id == "breaker");
+            var guide = new List<string>();
+            var at2 = F;
+            bool arrived = false;
+            for (int step = 0; step < sounds.Count + 1 && !arrived; step++)
+            {
+                int left;
+                int next = SoundChain.Next(map, at2, cells, goalIndex, hearingRange, out left);
+                if (next < 0) break;
+                guide.Add(sounds[next].Id + "(남은 " + left + ")");
+                if (next == goalIndex) { arrived = true; break; }
+                Cell stand2; int len2;
+                if (!map.TryNearestNeighbor(cells[next], at2, out stand2, out len2)) break;
+                at2 = stand2;
+            }
+            Check(arrived && chain != null && guide.Count == chain.Count, "길 안내(SoundChain)를 따라가면 가장 짧은 횟수로 차단기에 닿는다",
+                  string.Join(" → ", guide));
         }
 
         Console.WriteLine(_fail == 0 ? "  지도 검사 모두 통과" : $"  지도 검사 실패 {_fail}건");

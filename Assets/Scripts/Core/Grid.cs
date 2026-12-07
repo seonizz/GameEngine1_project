@@ -198,6 +198,33 @@ namespace Majungbul.Core
         }
 
         /// <summary>
+        /// from에서 걸어서 닿는 모든 칸까지의 걸음 수(닿지 않는 칸은 -1). 여러 목적지를 한 번에 볼 때 쓴다(SoundChain).
+        /// TryPathLength와 같은 규칙이되, 막힌 칸은 도착점으로도 치지 않는다.
+        /// </summary>
+        public int[,] DistancesFrom(Cell from)
+        {
+            var dist = new int[Width, Height];
+            for (int x = 0; x < Width; x++)
+                for (int y = 0; y < Height; y++) dist[x, y] = -1;
+            if (!InBounds(from)) return dist;
+            dist[from.X, from.Y] = 0;
+            var queue = new Queue<Cell>();
+            queue.Enqueue(from);
+            while (queue.Count > 0)
+            {
+                var c = queue.Dequeue();
+                for (int i = 0; i < 4; i++)
+                {
+                    var n = c + Dir4Util.Delta((Dir4)i);
+                    if (!IsWalkable(n) || dist[n.X, n.Y] >= 0) continue;
+                    dist[n.X, n.Y] = dist[c.X, c.Y] + 1;
+                    queue.Enqueue(n);
+                }
+            }
+            return dist;
+        }
+
+        /// <summary>
         /// target(가구·문 등) 바로 옆의 걸을 수 있는 칸 중 from에서 가장 가까운 칸.
         /// from이 이미 target 옆이면 from을 돌려준다.
         /// </summary>

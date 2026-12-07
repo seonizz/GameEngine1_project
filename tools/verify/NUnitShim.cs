@@ -24,6 +24,12 @@ namespace NUnit.Framework
             if (Same(expected, actual)) return;
             throw new AssertionException("기대값 <" + Show(expected) + "> 실제값 <" + Show(actual) + ">");
         }
+        // NUnit 3 의 (expected, actual, delta): 실수는 오차 범위 안이면 같다고 본다.
+        public static void AreEqual(float expected, float actual, float delta)
+        {
+            if (Math.Abs(expected - actual) <= delta) return;
+            throw new AssertionException("기대값 <" + expected + "> 실제값 <" + actual + "> (허용 오차 " + delta + ")");
+        }
         public static void IsTrue(bool condition) { if (!condition) throw new AssertionException("참이어야 하는데 거짓"); }
         public static void IsFalse(bool condition) { if (condition) throw new AssertionException("거짓이어야 하는데 참"); }
 

@@ -11,7 +11,7 @@ namespace Majungbul.House
     {
         const int Rate = 22050;
         static readonly System.Random Rng = new System.Random(7);
-        static AudioClip _crickets, _knock, _clatter, _ring, _static, _chime, _water, _wind;
+        static AudioClip _crickets, _knock, _clatter, _ring, _static, _chime, _water, _wind, _heartbeat, _tick, _tap, _step, _sting;
 
         static float Noise() => (float)Rng.NextDouble() * 2f - 1f;
         static float Env(float t, float attack, float tau) => t < attack ? t / attack : Mathf.Exp(-(t - attack) / tau);
@@ -25,6 +25,36 @@ namespace Majungbul.House
             clip.SetData(data, 0);
             return clip;
         }
+
+        /// <summary>마루를 밟는 무거운 발소리 한 번(그것의 발소리, 내 것이 아닌 발소리).</summary>
+        public static AudioClip Step => _step ?? (_step = Make("step", 0.22f, t =>
+            (Mathf.Sin(2f * Mathf.PI * 70f * t) * 0.9f + (Noise() * 0.5f)) * Env(t, 0.004f, 0.05f) * 0.9f));
+
+        /// <summary>놀람 소리: 어긋난 높은 음 여러 개와 잡음이 한꺼번에 터졌다가 길게 끌린다.</summary>
+        public static AudioClip Sting => _sting ?? (_sting = Make("sting", 1.4f, t =>
+        {
+            float s = 0f;
+            foreach (float f in new[] { 523f, 554f, 740f, 784f, 1109f })
+                s += Mathf.Sin(2f * Mathf.PI * f * t + Mathf.Sin(2f * Mathf.PI * 6f * t) * 2f);
+            return (s / 5f * 0.8f + Noise() * 0.5f * Env(t, 0.001f, 0.08f)) * Env(t, 0.003f, 0.45f);
+        }));
+
+        /// <summary>물건을 손끝으로 툭 건드리는 소리(소리 파일 tap이 없을 때 쓴다).</summary>
+        public static AudioClip Tap => _tap ?? (_tap = Make("tap", 0.09f, t =>
+            Mathf.Sin(2f * Mathf.PI * (190f - 600f * t) * t) * Env(t, 0.002f, 0.03f) * 0.8f));
+
+        /// <summary>글자가 찍힐 때와 메뉴를 옮길 때의 아주 짧은 틱(소리 파일이 없을 때 쓴다).</summary>
+        public static AudioClip Tick => _tick ?? (_tick = Make("tick", 0.04f, t =>
+            Mathf.Sin(2f * Mathf.PI * 740f * t) * Env(t, 0.002f, 0.012f) * 0.5f));
+
+        /// <summary>심장 소리 한 번(낮은 두 박). 그것이 가까울수록 자주 튼다(ADR 0011).</summary>
+        public static AudioClip Heartbeat => _heartbeat ?? (_heartbeat = Make("heartbeat", 0.42f, t =>
+        {
+            float a = Mathf.Sin(2f * Mathf.PI * 58f * t) * Env(t, 0.008f, 0.05f);
+            float u = t - 0.17f;
+            float b = u < 0f ? 0f : Mathf.Sin(2f * Mathf.PI * 46f * u) * Env(u, 0.008f, 0.07f) * 0.8f;
+            return (a + b) * 0.9f;
+        }));
 
         /// <summary>여름밤 벌레 소리(반복용 6초).</summary>
         public static AudioClip Crickets => _crickets ?? (_crickets = Make("crickets", 6f, t =>

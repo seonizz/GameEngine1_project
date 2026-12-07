@@ -9,7 +9,7 @@ namespace Majungbul.House
 
     /// <summary>
     /// 지도 위 가구·물건. 조사하면 그 단계의 한 줄 문장을 보여 준다.
-    /// 단계: 1 첫날, 2 둘째 날, 3 사흘째(반전 전), 4 반전 후. 비어 있으면 앞 단계 문장을 쓴다.
+    /// 단계: 1 첫날(13일), 2 둘째 날(14일), 3 15일, 4 사흘째(16일, 반전 전), 5 반전 후. 비어 있으면 앞 단계 문장을 쓴다.
     /// 소리 나는 물건(Noise·Door·Trunk)은 아이가 들을 수 있으면 아이를 부른다(HouseFlow).
     /// </summary>
     public class HouseProp : MonoBehaviour
@@ -19,16 +19,20 @@ namespace Majungbul.House
         [SerializeField] HouseNoise noise;
         [SerializeField, TextArea] string day1Text;
         [SerializeField, TextArea] string day2Text;
+        [SerializeField, TextArea] string day15Text;     // 8월 15일(ADR 0009)
         [SerializeField, TextArea] string day3Text;
         [SerializeField, TextArea] string afterText;
         [SerializeField] Transform visual;              // 흔들기·밀기·세우기·문 닫힘 그림
         [SerializeField] SpriteRenderer flash;          // 창문 노크 때 깜빡일 그림
         [SerializeField] Behaviour lightSource;         // 불·등롱의 빛(Light2D)
+        [SerializeField] SpriteRenderer hint;           // 소리 나는 물건의 파동 고리(ADR 0010). 없으면 표시하지 않는다
 
         Vector3 _homePos, _homeScale;
         Quaternion _homeRot;
         Color _flashBase;
         bool _saved;
+        bool _hintOn;
+        float _hintK;                                   // 고리가 나타나고 사라지는 정도(0~1)
 
         public string Id => id;
         public HousePropKind Kind => kind;
@@ -38,8 +42,8 @@ namespace Majungbul.House
 
         public string TextFor(int stage)
         {
-            string[] byStage = { day1Text, day2Text, day3Text, afterText };
-            for (int i = Mathf.Clamp(stage, 1, 4) - 1; i >= 0; i--)
+            string[] byStage = { day1Text, day2Text, day15Text, day3Text, afterText };
+            for (int i = Mathf.Clamp(stage, 1, 5) - 1; i >= 0; i--)
                 if (!string.IsNullOrEmpty(byStage[i])) return byStage[i];
             return "";
         }
@@ -97,6 +101,23 @@ namespace Majungbul.House
         {
             Save();
             if (visual != null) visual.localScale = _homeScale * k;
+            if (_flicker == null) _flicker = GetComponent<HouseFlicker>();
+            if (_flicker != null) _flicker.Level = k;                      // 불이 작아지면 마당을 비추는 빛도 약해진다
+        }
+        HouseFlicker _flicker;
+
+        /// <summary>가까이 있을 때 파동 고리를 보인다. 켜고 끌 때 부드럽게 나타나고 사라진다.</summary>
+        public void SetHint(bool on) => _hintOn = on;
+
+        void Update()
+        {
+            if (hint == null) return;
+            _hintK = Mathf.MoveTowards(_hintK, _hintOn ? 1f : 0f, Time.deltaTime * 3f);
+            if (_hintK <= 0f) { if (hint.enabled) hint.enabled = false; return; }
+            hint.enabled = true;
+            float w = (Time.time * 0.8f) % 1f;          // 0 → 1: 고리가 퍼지며 옅어진다
+            hint.transform.localScale = Vector3.one * Mathf.Lerp(0.9f, 1.9f, w);
+            var c = hint.color; c.a = (1f - w) * 0.45f * _hintK; hint.color = c;
         }
 
         public void Shake()

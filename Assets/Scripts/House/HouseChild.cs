@@ -19,7 +19,14 @@ namespace Majungbul.House
 
         Coroutine _return;
 
-        public void SetSeat(Cell seat) => Seat = seat;
+        public void SetSeat(Cell seat) { Seat = seat; SetResting(Map != null && Cell == seat); }
+
+        /// <summary>자리 칸에 세워지면 앉은 자세로 시작한다.</summary>
+        public override void Bind(GridMap map, Cell start, Dir4 facing)
+        {
+            base.Bind(map, start, facing);
+            SetResting(start == Seat);
+        }
 
         /// <summary>벽을 돌아가는 걸음 수가 range 이하이면 들린다.</summary>
         public bool CanHear(Cell source, int range)
@@ -33,6 +40,7 @@ namespace Majungbul.House
         {
             if (Map == null || !Map.TryNearestNeighbor(target, Cell, out var stand, out _)) return false;
             CancelReturn();
+            SetResting(false);
             State = ChildState.Going;
             WalkTo(stand, () =>
             {
@@ -53,7 +61,7 @@ namespace Majungbul.House
         /// <summary>연출 중에는 소리에 반응하지 않는다.</summary>
         public void SetScripted(bool on)
         {
-            if (on) { CancelReturn(); StopWalk(); State = ChildState.Scripted; }
+            if (on) { CancelReturn(); StopWalk(); SetResting(false); State = ChildState.Scripted; }
             else State = ChildState.Idle;
         }
 
@@ -77,6 +85,7 @@ namespace Majungbul.House
             WalkTo(Seat, () => done = true);
             while (!done) yield return null;
             Face(Dir4.Up);
+            SetResting(true);
             State = ChildState.Idle;
             _return = null;
             onSeated?.Invoke();

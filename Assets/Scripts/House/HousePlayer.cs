@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 namespace Majungbul.House
 {
     /// <summary>
-    /// 방향키/WASD로 한 칸씩 이동(누르고 있으면 계속), Shift 달리기, E/Space/Enter로 앞 칸 조사, R 처음부터.
+    /// 방향키/WASD로 한 칸씩 이동(누르고 있으면 계속), Shift 달리기, E/Space/Enter로 앞 칸 조사, R 이 밤부터 다시, Shift+R 처음부터.
     /// 벽을 향해 누르면 돌아서기만 한다(쯔꾸르식).
     /// </summary>
     public class HousePlayer : HouseActor
@@ -22,7 +22,12 @@ namespace Majungbul.House
             var kb = Keyboard.current;
             if (kb == null || flow == null) return;
 
-            if (kb.rKey.wasPressedThisFrame) { flow.Restart(); return; }
+            if (kb.rKey.wasPressedThisFrame)
+            {
+                // R: 이 밤부터 다시. Shift+R: 처음부터(ADR 0011)
+                if (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed) flow.Restart(); else flow.RestartNight();
+                return;
+            }
             if (!flow.PlayerCanAct) return;
 
             if (!IsMoving && (kb.eKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame))
