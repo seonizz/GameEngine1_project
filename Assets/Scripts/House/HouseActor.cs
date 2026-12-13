@@ -29,6 +29,12 @@ namespace Majungbul.House
         public Cell Cell { get; private set; }
         public Dir4 Facing { get; private set; } = Dir4.Down;
         public bool IsMoving { get; private set; }
+
+        /// <summary>
+        /// 서 있는 칸을 다른 이가 못 지나가게 막는가. 주인공(망자)은 막지 않는다(HousePlayer): 산 사람은 망자를 보지 못하고(R1),
+        /// 주인공이 다용도실처럼 한 칸짜리 입구에 서 있으면 아이가 그 방으로 올 길이 없어 소리를 내도 아무 일도 없었다(12/13 실행).
+        /// </summary>
+        protected virtual bool BlocksCell => true;
         public float StepsPerSecond { get => stepsPerSecond; set => stepsPerSecond = value; }
         protected GridMap Map { get; private set; }
 
@@ -52,10 +58,10 @@ namespace Majungbul.House
             IsMoving = false;
             _walkFrame = false;
             ApplySprite();
-            if (Map != null) Map.SetBlocked(Cell, false);
+            if (Map != null && BlocksCell) Map.SetBlocked(Cell, false);
             Map = map;
             Cell = start;
-            Map.SetBlocked(Cell, true);
+            if (BlocksCell) Map.SetBlocked(Cell, true);
             transform.position = CellToWorld(start);
             SetFacing(facing);
         }
@@ -65,7 +71,7 @@ namespace Majungbul.House
         {
             StopAllCoroutines();
             IsMoving = false;
-            if (Map != null) Map.SetBlocked(Cell, false);
+            if (Map != null && BlocksCell) Map.SetBlocked(Cell, false);
             Map = null;
         }
 
@@ -129,8 +135,7 @@ namespace Majungbul.House
             _stepCount++;
             _walkFrame = true;
             ApplySprite();                                  // 걸음 앞부분은 걷기 그림(걸음마다 두 장을 번갈아), 뒷부분은 서 있는 그림
-            Map.SetBlocked(Cell, false);
-            Map.SetBlocked(next, true);
+            if (BlocksCell) { Map.SetBlocked(Cell, false); Map.SetBlocked(next, true); }
             Cell = next;
 
             var from = transform.position;

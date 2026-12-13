@@ -21,3 +21,4 @@
 - 2026-12-02: 제목 글꼴을 Diphylleia로, 본문 글꼴을 Gowun Batang으로 바꿨다(ADR 0019). East Sea Dokdo와 Galmuri11은 파일을 남겨 두었고, 새 글꼴 파일이 없을 때만 쓰인다. 수정하지 않고 그대로 쓴다. 제작자 칸은 각 OFL 파일의 저작권 줄을 그대로 옮겼다.
 - 2026-12-04: 타이틀 로고 그림 `Assets/Art/UI/title_logo.png`은 두 글꼴로 그린 그림이다(`tools/art/draw_logo.py`). 큰 글자 "迎え火" = Shippori Mincho B1 Regular(Copyright 2021 The Shippori Mincho Project Authors (https://github.com/fontdasu/ShipporiMincho), 받은 곳 https://github.com/google/fonts/tree/main/ofl/shipporiminchob1, SIL Open Font License 1.1), 작은 글자 "마 중 불" = Gowun Batang(위 표). Shippori Mincho B1 글꼴 파일은 프로젝트에 넣지 않았다(그림만 넣음). OFL은 글꼴로 만든 그림의 사용을 제한하지 않는다.
 - 2026-12-04: 놀람·컷인 그림 3장(`scare_face.jpg`, `cg_window.jpg`, `scare_reach.jpg`)은 Comfy Cloud(Nano Banana 2 Lite)로 생성했다. 기록은 제작 기록의 AI 제작 로그 56~58.
+- 2026-12-13: `Assets/Art/UI/title.png`과 `ending_*.png` 4장은 `tools/art/grade_red.py`로 색만 바꾼 것이다(ADR 0025). 색을 바꾸기 전 그림은 `ArtSource/ui-original/`에 있고, 그 그림의 생성 기록은 제작 기록의 AI 제작 로그에 있다.

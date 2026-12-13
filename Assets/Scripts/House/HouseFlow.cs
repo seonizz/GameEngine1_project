@@ -93,7 +93,13 @@ namespace Majungbul.House
         [SerializeField] float cupNudge = 0.22f;
 
         [Header("주인공 독백 (ADR 0010, 상자 한 칸 = 메시지 창 한 번)")]
-        [SerializeField] string[] monoDay13Start = { "불을 따라왔다. …집이다.", "아이가 혼자 앉아 있다. 내 아이다." };
+        // 12/13: "내 아이다"가 근거 없이 단정으로 들린다는 제작자 지적. 집은 몸이 기억하고, 아이는 그 집에 있으니 내 아이일 것이라고 "짐작"하게 고쳤다(반전의 복선)
+        [SerializeField] string[] monoDay13Start =
+        {
+            "불을 따라왔다. 문턱의 높이도, 마루가 우는 자리도 발이 먼저 안다. …내 집이다.",
+            "아이가 혼자 앉아 있다. 얼굴은 잘 떠오르지 않는다. 그래도 내 집에 불을 켜 둔 아이라면, 내 아이일 것이다.",
+            "돌아왔다고 알려 주고 싶다. 산 사람은 나를 보지 못한다. 소리라면 닿을 것이다."
+        };
         [SerializeField] string[] monoDay13End = { "알아봐 주었다." };
         [SerializeField] string[] monoDay14Start = { "밤이 되자, 무언가 문을 두드리기 시작했다.", "아이를 문에 보내면 안 된다." };
         [SerializeField] string[] monoDay15Start = { "내일 밤이면 돌아가야 한다.", "아이가 무언가를 차려 두었다." };
@@ -136,10 +142,20 @@ namespace Majungbul.House
 
         [Header("3~5분 한 판 (ADR 0023): 알리기 → 정전 → 결말. 끄면 네 밤짜리 긴 판")]
         [SerializeField] bool shortSlice = true;
-        [SerializeField] int sliceFailPulls = 2;             // 아이가 그것이 부른 창에 이만큼 닿으면 창을 열어 준다(실패)
+        [SerializeField] int sliceFailPulls = 3;             // 아이가 그것이 부른 창에 이만큼 닿으면 창을 열어 준다(실패). ADR 0025에서 2 → 3
+        [SerializeField] float slicePullFirstDelay = 25f;    // 한 판짜리 정전: 그것이 아이를 처음 부르기까지(초). 네 밤짜리는 pullFirstDelay(18)
+        [SerializeField, TextArea(4, 8)] string sliceHelpRules =   // 한 판짜리의 도움말 규칙(한 줄에 하나, 최대 6줄). 실제 규칙과 맞춘다(ADR 0025)
+            "산 사람은 나를 보지 못한다. 소리가 난 곳으로 올 뿐이다.\n'아이 부르기'가 뜨는 물건만 아이에게 들린다.\n아이가 들으면 머리 위에 ! 가 뜨고, 그 물건으로 걸어온다.\n불이 나가면, 빛나는 물건을 차례로 울려 아이를 차단기까지 이끈다.\n창밖의 그것이 아이를 부르면 소리로 돌려세운다. 세 번 창에 닿으면 끝이다.\n마중불이 다 타기 전에 끝내야 한다.";
         [SerializeField] float sliceFireSeconds = 180f;      // 마중불이 타는 시간(초). 알리기와 정전을 합쳐 이 안에 끝내야 한다. 대사·컷신·일시 정지 중에는 줄지 않는다
         [SerializeField] string sliceFireLine = "마중불이 타는 동안만, 나는 이 집에 머물 수 있다.";
         [SerializeField] string sliceFireOutLine = "마중불이 다 탔다. 불이 없으면, 나는 이 집에 머물 수 없다.";
+        // 결말 화면의 글(ADR 0028). 한 문장으로는 무슨 일이 있었는지 알 수 없다는 제작자 지적(12/13)에 따라, 일어난 일 → 그 뜻 → 그 뒤 순서로 늘렸다
+        [SerializeField, TextArea(4, 10)] string sliceEndStolen =
+            "불은 하나였다.\n아이가 부모를 맞으려고 켠 불이었다. 그 불을 따라 먼저 문턱을 넘은 것은 나였고, 불 하나로는 한 사람만 들어올 수 있었다.\n\n나는 그 사람에게서 아이를 지키려 했다. 지킨 것이 아니라 막아선 것이었다. 창밖의 그 사람은 올해도 제 집에 들어오지 못했다.";
+        [SerializeField, TextArea(4, 10)] string sliceEndGaveWay =
+            "아이가 창을 열었다.\n창밖에 서 있던 사람이 들어왔다. 아이가 불을 켜고 기다린 사람이었다. 불 하나에 자리는 하나여서, 그 사람이 들어온 만큼 나는 밀려났다.\n\n내년에도 이 집에는 불이 켜진다. 나를 위한 불은 아니다.";
+        [SerializeField, TextArea(4, 10)] string sliceEndFireOut =
+            "마중불이 다 탔다.\n불이 없으면 망자는 집에 머물 수 없다. 나는 문밖으로 밀려났고, 창밖의 그 사람도 끝내 들어오지 못했다. 아이는 어두운 집에 혼자 남았다.\n\n그 뒤로 그 집 현관 앞에는, 기다리는 이가 둘이 되었다.";
         [SerializeField] string[] monoSliceWon =
         {
             "불단 위에 사진이 놓여 있다. 사진 속 어른은, 내가 아니다.",
@@ -154,6 +170,8 @@ namespace Majungbul.House
 
         [Header("길 안내와 들림 표시 (ADR 0020)")]
         [SerializeField] bool blackoutGuide = true;          // 정전 때 지금 울릴 물건을 빛으로 가리킨다
+        [SerializeField] bool guideTrail = true;             // 정전 때 지금 울릴 물건까지 걸어갈 길을 바닥에 점으로 찍는다(ADR 0026). 끄면 빛과 화살표만
+        [SerializeField] int guideTrailSteps = 14;           // 점을 찍는 걸음 수(가까운 쪽부터)
         [SerializeField] float guideRefresh = 0.25f;         // 길 안내를 다시 계산하는 간격(초)
         [SerializeField] float scareSeconds = 0.28f;         // 놀람 그림이 화면에 떠 있는 시간(초). 짧을수록 "본 것 같다"에 가깝다(ADR 0021)
         [SerializeField] bool eventPictures = true;          // 창밖의 형체 그림을 천천히 띄우는 컷인을 쓴다
@@ -242,7 +260,8 @@ namespace Majungbul.House
             _hold = new HoldTimer(photoHoldSeconds);
             _seatRoom = RoomOf(_seat);
             if (cam != null) _camera = cam.GetComponent<Camera>();
-            ui.SetHelp(helpRules);
+            ui.SetCompactMenus(shortSlice);                              // 한 판짜리: 이어서·저장·처음부터를 메뉴에서 뺀다(ADR 0025)
+            ui.SetHelp(HelpRules);
             ui.SetSounds(sfx, Clip("ui_move", HouseAudio.Tick), Clip("ui_confirm", HouseAudio.Tick), HouseAudio.Tick);
             StartCoroutine(Boot());
         }
@@ -267,7 +286,7 @@ namespace Majungbul.House
             if (ambience != null) ambience.Play();
             int saved = HouseSession.SavedStage;
             if (shortSlice && saved > 1) saved = 1;                      // 한 판짜리: 예전 네 밤짜리 기록도 첫 밤으로 보인다
-            yield return ui.TitleMenu("마중불", saved > 0, saved > 0 ? "이어서  (" + NightNames[saved] + ")" : "이어서", helpRules);
+            yield return ui.TitleMenu("마중불", saved > 0, saved > 0 ? "이어서  (" + NightNames[saved] + ")" : "이어서", HelpRules);
             if (ui.TitleChoice == 1 && HouseSession.Load())
             {
                 _inIntro = false;
@@ -415,11 +434,15 @@ namespace Majungbul.House
             SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         }
 
+        /// <summary>R 키로 다시 시작할 수 있는가. 결말 화면에서만 받는다(플레이 중에 잘못 눌러 판이 날아가지 않게. ADR 0025). 플레이 중에는 Esc 메뉴의 "다시 하기"를 쓴다.</summary>
+        public bool RestartKeyAllowed => Phase == HousePhase.Ending;
+
         /// <summary>지금 밤의 처음부터 다시 시작한다(ADR 0011). 첫날이면 오프닝 없이 첫날 밤부터(ADR 0014). 반전 뒤에는 8월 16일 저녁부터.</summary>
         public void RestartNight()
         {
             Time.timeScale = 1f;
-            HouseSession.StartStage = Mathf.Clamp(_stage, 1, 4);
+            if (shortSlice) HouseSession.ResetRun();                    // 다녀간 방 표시 등도 처음 상태로(본 결말 기록만 남긴다. ADR 0025)
+            HouseSession.StartStage = shortSlice ? 1 : Mathf.Clamp(_stage, 1, 4);
             HouseSession.SkipTitle = true;
             SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         }
@@ -442,6 +465,7 @@ namespace Majungbul.House
         {
             Phase = HousePhase.Cutscene;                                // 독백을 E로 넘겨도 오프닝 건너뛰기로 읽히지 않게(12/7: 머리 위 "!"가 안 보이던 원인)
             _skip = false;
+            if (shortSlice) ui.ShowMinimap(false);                      // 독백 중에도 지도는 숨긴다(정전 때 꺼낸다. 12/13 실행에서 독백 동안 보였다)
             yield return SayLinesAndWait(monoDay13Start);
             if (shortSlice)
             {
@@ -450,7 +474,18 @@ namespace Majungbul.House
             }
             Phase = HousePhase.Day1;
             ui.SetGoal(Day1Goal());
+            if (shortSlice)
+            {
+                ui.ShowMinimap(false);                                  // 알리기는 불 켜진 방 하나에서 끝난다: 지도는 필요해질 때(정전) 꺼낸다(ADR 0026). M으로는 언제든 켤 수 있다
+                if (!HouseSession.MoveHintShown)                        // 조작은 처음 필요한 순간에 한 번만 알린다
+                {
+                    HouseSession.MoveHintShown = true;
+                    ui.ShowKeyHint(7f, "방향키", "이동", "Shift", "달리기");   // 키 안내는 오른쪽 아래에(ADR 0030)
+                }
+            }
         }
+
+        bool _fireWarned;
 
         bool SliceClockOn => shortSlice && _clock != null && (Phase == HousePhase.Day1 || Phase == HousePhase.Blackout);
 
@@ -460,6 +495,12 @@ namespace Majungbul.House
             bool died = _clock.Tick(Time.deltaTime, true);
             if (_fire != null) _fire.SetVisualScale(Mathf.Lerp(0.3f, 1f, _clock.Fraction));
             ui.SetFireBar(_clock.Fraction, true);
+            if (!_fireWarned && _clock.Fraction <= 0.25f)               // 남은 불 1/4: 색(막대)만이 아니라 글과 화면 맥박으로도 알린다(ADR 0026)
+            {
+                _fireWarned = true;
+                ui.ShowNotice("마중불이 얼마 남지 않았다", false, noticeSeconds + 1f);
+                if (post != null) post.Pulse();
+            }
             if (!died) return false;
             StartCoroutine(SliceFireOut());
             return true;
@@ -906,7 +947,8 @@ namespace Majungbul.House
             ui.HideCg(1.0f);
             _budget.Reset();                                            // 15일에 살펴본 물건도 정전 때는 다시 쓸 수 있다
             if (shortSlice) { HouseSession.PullOpened = 0; HouseSession.PullBlocked = 0; }   // 한 판짜리: 이 정전만으로 결말을 가린다
-            _pullTimer = pullFirstDelay;
+            if (shortSlice) { ui.ShowMinimap(true); ui.ShowKeyHint(5f, "M", "지도"); }   // 이제 다른 방으로 가야 한다: 지도를 꺼낸다
+            _pullTimer = shortSlice ? slicePullFirstDelay : pullFirstDelay;
             _pullActive = false;
             _pullCount = 0;
             Phase = HousePhase.Blackout;
@@ -918,6 +960,7 @@ namespace Majungbul.House
 
         // ───────────────────────── 정전 길 안내 (ADR 0020) ─────────────────────────
 
+        readonly List<Vector3> _trailPoints = new List<Vector3>();
         readonly List<Cell> _guideCells = new List<Cell>();
         readonly List<HouseProp> _guideProps = new List<HouseProp>();
         HouseProp _guide, _childGoingTo;                 // 지금 가리키는 물건 / 아이가 내 소리를 듣고 걸어가고 있는 물건
@@ -983,11 +1026,20 @@ namespace Majungbul.House
             {
                 if (next != null) beacon.Show(HouseActor.CellToWorld(next.Cell), ready);
                 else beacon.Hide();
+                // 바닥의 길 안내 점: 화살표가 벽 너머를 가리켜 어느 문으로 돌아가야 할지 알 수 없던 문제(12/5 실행)를 푼다
+                Cell stand; int steps;
+                if (guideTrail && next != null && _map.TryNearestNeighbor(next.Cell, player.Cell, out stand, out steps) && steps > 0)
+                {
+                    _trailPoints.Clear();
+                    foreach (var c in _map.PathTo(player.Cell, stand, guideTrailSteps)) _trailPoints.Add(HouseActor.CellToWorld(c));
+                    beacon.ShowTrail(_trailPoints);
+                }
+                else beacon.HideTrail();
             }
 
             if (left > _guideTotal) _guideTotal = left;                 // 그것이 아이를 멀리 데려가면 남은 횟수가 다시 늘 수 있다
             string title = BlackoutTitle;
-            if (left > 0) title += $" · 남은 소리 {left}";                // 그것이 아이를 데려가면 늘 수 있으므로 "n/m"이 아니라 남은 횟수로 보인다(12/7)
+            // ADR 0027: 남은 횟수는 목표 글에 붙이지 않는다(갈 곳은 빛나는 물건과 바닥 점이 알린다. 목표 글은 바뀔 때만 잠깐 뜬다)                // 그것이 아이를 데려가면 늘 수 있으므로 "n/m"이 아니라 남은 횟수로 보인다(12/7)
             string hint;
             if (_pullActive && !going) hint = "그것이 아이를 창으로 부른다. 빛나는 물건을 울리자";
             else if (going && _childGoingTo == _breaker) hint = "아이가 차단기로 오고 있다";
@@ -1038,6 +1090,8 @@ namespace Majungbul.House
                 yield return SliceLost();                               // 한 판짜리: 아이가 창을 열어 준다
                 yield break;
             }
+            if (shortSlice) ui.SetWindowCount(HouseSession.PullOpened, sliceFailPulls);
+            if (shortSlice) ui.ShowNotice($"아이가 창에 닿았다  {HouseSession.PullOpened}/{sliceFailPulls}", false, noticeSeconds + 1f);   // 실패까지 남은 횟수가 읽히게(ADR 0025)
             _budget.Reset();                                            // 놀란 아이는 이미 들은 소리에도 다시 돌아본다(막다른 상태가 생기지 않게 한다)
             child.SetScripted(false);
             ShowWatcherAtWindowNear(child.Cell, target);                // 그것은 다른 창으로 옮겨 간다
@@ -1477,7 +1531,7 @@ namespace Majungbul.House
                     case HouseUI.PauseAction.Save: SaveNow(); break;
                     case HouseUI.PauseAction.RestartNight: Time.timeScale = 1f; RestartNight(); break;
                     case HouseUI.PauseAction.RestartAll: Time.timeScale = 1f; Restart(); break;
-                    case HouseUI.PauseAction.Quit: Time.timeScale = 1f; Application.Quit(); break;
+                    case HouseUI.PauseAction.Quit: Time.timeScale = 1f; QuitGame(); break;
                 }
                 return true;
             }
@@ -1489,6 +1543,8 @@ namespace Majungbul.House
         /// 일시 정지 화면의 S: 지금 밤을 남긴다(ADR 0014). 남는 것은 밤의 번호와 앞선 밤의 결과이고, 밤 안에서의 위치·진행은 남지 않는다.
         /// 타이틀의 "이어서"는 그 밤의 처음부터 시작한다.
         /// </summary>
+        string HelpRules => shortSlice ? sliceHelpRules : helpRules;
+
         void SaveNow()
         {
             int night = shortSlice ? 1 : Mathf.Clamp(_stage, 1, 4);
@@ -1713,10 +1769,10 @@ namespace Majungbul.House
         /// </summary>
         string NoisePrompt(HouseProp p, string plain)
         {
-            if (SpentTonight(p)) return "E  이미 쓴 물건";
+            if (SpentTonight(p)) return "이미 쓴 물건";                   // E로 할 일이 없다: 키 모양을 붙이지 않는다(ADR 0026)
             if (!HearingMatters || child.State == HouseChild.ChildState.Scripted) return plain;
             if (Phase == HousePhase.Day2 && _knockActive && p == _knockTarget) return plain;   // 그것이 두드리는 곳으로는 아이를 돌릴 수 없다
-            return Audible(p) ? "E  아이 부르기" : plain + " (아이에게 안 들림)";
+            return Audible(p) ? "E  아이 부르기 )))" : plain + " (아이에게 안 들림)";   // " )))" = 소리 표시를 붙이라는 뜻(HouseUI.SetPrompt)
         }
 
         int[,] _hearDist;
@@ -1752,7 +1808,10 @@ namespace Majungbul.House
             Play(NoiseClip(prop));
             prop.Shake();
             string key = prop.Id + "@" + _stage;
-            bool quiet = shortSlice && Phase == HousePhase.Blackout;    // 한 판짜리의 정전: 조사 문장으로 흐름을 끊지 않는다
+            // 한 판짜리: 정전 중이거나 아이가 이 소리를 듣는 경우에는 조사 문장 창을 띄우지 않는다.
+            // 창이 뜨면 아이가 일어나는 순간과 머리 위 "!"가 가려지고, E로 닫아야 해서 흐름이 끊긴다(ADR 0025)
+            bool heard = HearingMatters && child.State != HouseChild.ChildState.Scripted && ChildListens(prop) && !SpentTonight(prop);
+            bool quiet = shortSlice && (Phase == HousePhase.Blackout || heard);
             if (!quiet && !_told.Contains(key)) { _told.Add(key); ui.Say(prop.TextFor(_stage)); }
             CheckChanged(prop);
 
@@ -1778,6 +1837,7 @@ namespace Majungbul.House
                 else if (isKnockTarget) ui.ShowNotice("그것이 두드리는 곳이다. 다른 물건을 쓰자", false, noticeSeconds);
                 else if (spent) ui.ShowNotice("오늘 밤 이미 쓴 물건이다", false, noticeSeconds);
                 else if (!listens) ui.ShowNotice("아이에게 들리지 않았다. 너무 멀다", false, noticeSeconds);
+                else ui.ShowNotice("아이가 이쪽으로 올 길이 없다", false, noticeSeconds);   // 들었지만 길이 막힘. 아무 반응 없이 넘어가지 않게
             }
             if (fx != null && noiseFeedback != NoiseFeedback.None)
                 fx.Play(noiseFeedback, HouseActor.CellToWorld(prop.Cell), child.transform, coming);
@@ -1892,9 +1952,9 @@ namespace Majungbul.House
             switch (e)
             {
                 case Ending.Farewell: ui.ShowEnding("배웅", "이듬해 오봉, 그 집 현관에는 불이 둘 켜졌다.", note, 0); break;
-                case Ending.StolenFire: ui.ShowEnding("빼앗은 불", "불은 하나였다.", note, 1); break;
-                case Ending.GaveWay: ui.ShowEnding("남은 자리", "내년에도 불은 켜진다. 나를 위한 불은 아니다.", note, 2); break;
-                case Ending.FireOut: ui.ShowEnding("꺼진 불", "불이 꺼진 뒤, 그 집 현관에는 기다리는 이가 둘이 되었다.", note, 3); break;
+                case Ending.StolenFire: ui.ShowEnding("빼앗은 불", shortSlice ? sliceEndStolen : "불은 하나였다.", note, 1); break;
+                case Ending.GaveWay: ui.ShowEnding("남은 자리", shortSlice ? sliceEndGaveWay : "내년에도 불은 켜진다. 나를 위한 불은 아니다.", note, 2); break;
+                case Ending.FireOut: ui.ShowEnding("꺼진 불", shortSlice ? sliceEndFireOut : "불이 꺼진 뒤, 그 집 현관에는 기다리는 이가 둘이 되었다.", note, 3); break;
             }
         }
 
@@ -1904,11 +1964,26 @@ namespace Majungbul.House
         /// <summary>
         /// 결말 화면에 붙는 한 판의 기록(ADR 0011). 둘째 날에 내가 막은 노크는, 반전 뒤에 보면 아이의 진짜 부모를 돌려보낸 횟수다.
         /// </summary>
+        /// <summary>
+        /// 게임을 끝낸다. Unity 편집기의 Play 모드에서는 Application.Quit()이 아무 일도 하지 않아 "게임 끝내기"가 고장으로 보였다(12/13 제작자 확인).
+        /// 편집기에서는 Play를 멈추고, 빌드에서는 프로그램을 닫는다.
+        /// </summary>
+        static void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
         string NightReport()
         {
             int blocked = HouseSession.TotalBlocked, total = HouseSession.TotalBlocked + HouseSession.TotalOpened;
             if (total <= 0) return "";
             string head = shortSlice ? $"그 사람은 창밖에서 아이를 {Times(total)} 불렀다. " : $"그 사람은 문을 {Times(total)} 두드렸다. ";
+            if (total == 1)                                              // "한 번 모두"처럼 어색해지지 않게(12/13 빌드 실행)
+                return head + (blocked >= 1 ? "나는 그 한 번, 아이를 돌려세웠다." : shortSlice ? "아이는 그 부름을 따라 창으로 갔다." : "아이는 문을 열어 주었다.");
             if (blocked <= 0) return head + (shortSlice ? $"아이는 {Times(total)} 모두 창으로 갔다." : $"아이는 {Times(total)} 모두 문을 열어 주었다.");
             if (blocked >= total) return head + $"나는 {Times(total)} 모두, 아이를 돌려세웠다.";
             return head + $"나는 그중 {Times(blocked)}, 아이를 돌려세웠다.";

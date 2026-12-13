@@ -152,8 +152,17 @@ namespace Majungbul.Core
         {
             if (!InBounds(c) || IsWall(c)) return false;
             if (_blocking.Contains(TileAt(c))) return false;
-            return !_dynamic.Contains(c);
+            return !_dynamic.Contains(c) || c == _seeThrough;
         }
+
+        Cell _seeThrough = new Cell(-1, -1);
+
+        /// <summary>
+        /// c에 서 있는 이(주인공)를 없는 것처럼 계산한다. 소리 거리를 잴 때만 켠다: 주인공은 망자라 소리를 막지 않는데,
+        /// 주인공이 문간에 서면 소리 길이 막혀 길 안내가 다른 물건으로 바뀌었다(12/13 실행). 계산이 끝나면 ClearSeeThrough.
+        /// </summary>
+        public void SetSeeThrough(Cell c) => _seeThrough = c;
+        public void ClearSeeThrough() => _seeThrough = new Cell(-1, -1);
 
         public void SetBlocked(Cell c, bool blocked)
         {
@@ -195,6 +204,40 @@ namespace Majungbul.Core
                 }
             }
             return false;
+        }
+
+        /// <summary>
+        /// from에서 goal까지 걸어가는 가장 짧은 길의 칸들(from은 빼고 goal은 넣는다). 닿지 않거나 이미 goal이면 빈 목록.
+        /// maxSteps가 0보다 크면 앞에서부터 그 수까지만 돌려준다. 바닥에 길 안내 점을 찍을 때 쓴다(ADR 0026).
+        /// </summary>
+        public List<Cell> PathTo(Cell from, Cell goal, int maxSteps = 0)
+        {
+            // 출발 칸은 주인공이 서 있어 "막힘"(SetBlocked)으로 표시되므로 걸을 수 있는지 묻지 않는다(12/13 Unity 실행에서 점이 하나도 안 나온 원인)
+            var path = new List<Cell>();
+            if (!InBounds(from) || from == goal || !IsWalkable(goal)) return path;
+            var parent = new Dictionary<Cell, Cell>();
+            var seen = new HashSet<Cell> { from };
+            var queue = new Queue<Cell>();
+            queue.Enqueue(from);
+            bool found = false;
+            while (queue.Count > 0 && !found)
+            {
+                var c = queue.Dequeue();
+                for (int i = 0; i < 4; i++)
+                {
+                    var n = c + Dir4Util.Delta((Dir4)i);
+                    if (seen.Contains(n) || !IsWalkable(n)) continue;
+                    seen.Add(n);
+                    parent[n] = c;
+                    if (n == goal) { found = true; break; }
+                    queue.Enqueue(n);
+                }
+            }
+            if (!found) return path;
+            for (var c = goal; c != from; c = parent[c]) path.Add(c);
+            path.Reverse();
+            if (maxSteps > 0 && path.Count > maxSteps) path.RemoveRange(maxSteps, path.Count - maxSteps);
+            return path;
         }
 
         /// <summary>

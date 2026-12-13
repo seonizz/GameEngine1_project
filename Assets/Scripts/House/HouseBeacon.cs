@@ -42,10 +42,59 @@ namespace Majungbul.House
             _ready = ready;
         }
 
-        public void Hide() => _on = false;
+        public void Hide() { _on = false; HideTrail(); }
+
+        // ── 바닥의 길 안내 점(ADR 0026): 주인공에서 "지금 울릴 물건"까지 걸어갈 길을 점으로 찍는다 ──
+        [Header("길 안내 점")]
+        [SerializeField] float trailSize = 0.16f;       // 점 크기(칸)
+        [SerializeField] float trailAlpha = 0.6f;       // 가장 밝을 때의 불투명도
+        [SerializeField] float trailFlow = 1.6f;        // 밝은 점이 물건 쪽으로 흘러가는 빠르기
+        [SerializeField] int trailOrder = 50;           // 그리는 순서(바닥·벽 위, 가구·인물 아래)
+        readonly System.Collections.Generic.List<SpriteRenderer> _dots = new System.Collections.Generic.List<SpriteRenderer>();
+        int _dotCount;
+
+        /// <summary>points(가까운 칸부터)에 점을 찍는다. 점 오브젝트는 처음 필요할 때 만들고 다시 쓴다.</summary>
+        public void ShowTrail(System.Collections.Generic.IList<Vector3> points)
+        {
+            if (mark == null || points == null) { HideTrail(); return; }
+            for (int i = _dots.Count; i < points.Count; i++)
+            {
+                var go = new GameObject("GuideDot");
+                var sr = go.AddComponent<SpriteRenderer>();
+                sr.sprite = mark.sprite;
+                sr.sharedMaterial = mark.sharedMaterial;                // 조명 없는 재질(어둠 속에서도 보인다)
+                sr.sortingOrder = trailOrder;
+                go.transform.localScale = Vector3.one * trailSize;
+                go.transform.rotation = Quaternion.Euler(0f, 0f, 45f);
+                _dots.Add(sr);
+            }
+            _dotCount = points.Count;
+            for (int i = 0; i < _dots.Count; i++)
+            {
+                bool on = i < _dotCount;
+                _dots[i].enabled = on;
+                if (on) _dots[i].transform.position = points[i];
+            }
+        }
+
+        public void HideTrail()
+        {
+            _dotCount = 0;
+            for (int i = 0; i < _dots.Count; i++) if (_dots[i] != null) _dots[i].enabled = false;
+        }
+
+        void UpdateTrail()
+        {
+            for (int i = 0; i < _dotCount && i < _dots.Count; i++)
+            {
+                float wave = Mathf.Repeat(Time.time * trailFlow - i * 0.22f, 1f);   // 밝은 점이 물건 쪽으로 차례로 흐른다
+                _dots[i].color = new Color(readyColor.r, readyColor.g, readyColor.b, trailAlpha * (0.3f + 0.7f * (1f - wave)) * _k);
+            }
+        }
 
         void Update()
         {
+            UpdateTrail();
             _k = Mathf.MoveTowards(_k, _on ? 1f : 0f, fadePerSecond * Time.deltaTime);
             _readyK = Mathf.MoveTowards(_readyK, _ready ? 1f : 0f, fadePerSecond * Time.deltaTime);
             bool visible = _k > 0.001f;

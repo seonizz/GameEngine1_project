@@ -33,6 +33,7 @@ namespace Majungbul.House
         }
         [Header("글꼴·상반신 그림 (씬 빌더가 연결. 비어 있으면 OS 글꼴, 그림 없음)")]
         [SerializeField] Font fontAsset;
+        [SerializeField] bool usePixelFont = false;     // 켜면 메뉴·안내에 픽셀 글꼴을 쓴다(ADR 0024의 모습). 12/13: 글꼴 둘이 섞여 어수선해 끔(ADR 0028)
         [SerializeField] Font uiFontAsset;              // 픽셀 글꼴(Galmuri11). 메뉴·목표·안내·이름처럼 "시스템이 말하는 글자"에 쓴다. 이야기 글(대사·독백)은 fontAsset(ADR 0024)
         [SerializeField] int uiFontSize = 22;           // 픽셀 글꼴 크기. 글꼴이 11픽셀 격자로 그려져 있어 11의 배수일 때 선이 고르다
         [SerializeField] Sprite portraitPlayer;
@@ -74,8 +75,6 @@ namespace Majungbul.House
         [SerializeField] int endingTitleFontSize = 52;
         [SerializeField] Sprite windowSkin;             // 창틀 그림(9조각. 씬 빌더가 Assets/Art/UI/window.png를 연결. 없으면 단색 창)
         [SerializeField] Sprite keycapSkin;             // 키 모양(Assets/Art/UI/keycap.png)
-        [SerializeField] float goalSlide = 28f;         // 목표가 바뀔 때 창이 왼쪽에서 밀려 들어오는 거리(화면 단위)
-        [SerializeField] float goalFlashSeconds = 1.2f; // 목표가 바뀐 뒤 제목이 강조색으로 보이는 시간
         [Header("UI 한 벌 (씬 빌더가 Assets/Art/UI의 그림을 연결. 비어 있으면 단색 도형으로 나온다. tools/art/draw_ui.py)")]
         [SerializeField] Sprite bannerSkin;             // 양 끝이 흐려지는 띠(방 이름, 앞 칸 안내)
         [SerializeField] Sprite bannerLeftSkin;         // 왼쪽에 붉은 막대가 있는 띠(목표 창)
@@ -93,7 +92,6 @@ namespace Majungbul.House
         static readonly Color GoldText = new Color(0.84f, 0.29f, 0.20f);     // 불씨 빨강(이름·작은 제목·진행 수). ADR 0024에서 금색 → 빨강. 이름은 예전 그대로 둔다
         [SerializeField] Sprite titleLogo;              // 타이틀 로고 그림(tools/art/draw_logo.py). 있으면 제목 글자 대신 보인다(ADR 0021)
         [SerializeField] Sprite[] scareArt = new Sprite[0];    // 화면 가득 뜨는 그림(0 얼굴, 1 창밖의 형체, 2 뻗는 손). 없으면 얼굴은 대사 창 그림으로 대신한다
-        [SerializeField] float goalHintSeconds = 7f;    // 목표의 도움말 한 줄이 떠 있는 시간(초). 그 뒤에는 제목 한 줄만 남는다
         [SerializeField] Sprite[] endingArt = new Sprite[0];   // 결말 그림(배웅·빼앗은 불·남은 자리·꺼진 불 순서. 없으면 검은 바탕)
         Image _endArt;
         [SerializeField] Sprite frameSkin;              // 선만 있는 틀(미니맵)
@@ -115,11 +113,58 @@ namespace Majungbul.House
         Transform _root;
         Image _flash, _scare, _cg;
         Coroutine _cgRoutine;
+        bool _cgHidMini;
+        GameObject _promptKey;
+        // 남은 불을 보이는 초(ADR 0027)
+        [SerializeField] float candleFull = 88f;        // 불이 가득일 때 초의 높이(화면 단위)
+        [SerializeField] float candleMin = 16f;         // 불이 다 됐을 때 남는 높이
+        [SerializeField] float goalShowSeconds = 4.5f;  // 할 일이 바뀐 뒤 위쪽 가운데에 떠 있는 시간(초)
+        // 키 안내(오른쪽 아래, ADR 0030): 키 모양 + 하는 일. 처음 필요한 순간에 잠깐 떴다가 사라진다
+        const int KeyHintSlots = 3;
+        Text _lastKeyText;
+        CanvasGroup _keyHintGroup;
+        RectTransform[] _keyHintCaps;
+        Text[] _keyHintKeys, _keyHintUses;
+        float _keyHintLeft, _keyHintShown;
+        // 남은 불을 화면 아래 가장자리의 선으로 보인다(12/13 20시, 제작자가 시안 A로 바꿈). 끄면 왼쪽 아래의 초(ADR 0027)
+        [SerializeField] bool fireLine = true;
+        GameObject _emberRoot;
+        RectTransform _emberFill, _emberTip;
+        Image _emberFlame, _emberFillImage;
+        Texture2D _glowTex;
+        GameObject _candleRoot;
+        RectTransform _candleWax, _candleGlow;
+        RectTransform[] _goalRules;
+        Image _candleFlame;
+        Image[] _windowPips;
+        Text _pauseGoal, _pauseGoalHint, _promptWave;
+        float _fireFraction = 1f, _goalLeft;
+        string _goalKey = "";
+        bool _promptWaveOn;
+
+        /// <summary>
+        /// 실패까지의 진행(아이가 창에 닿은 횟수)을 불 막대 옆에 글로 남긴다(ADR 0026). 알림은 몇 초 뒤 사라지므로
+        /// 놓쳐도 지금 상태를 읽을 수 있게 한다. 0번이면 아무것도 보이지 않는다.
+        /// </summary>
+        public void SetWindowCount(int reached, int failAt)
+        {
+            if (_windowPips == null) return;
+            for (int i = 0; i < _windowPips.Length; i++)                     // 초 아래의 마름모: 닿은 만큼 붉게 찬다. 0번이면 보이지 않는다
+            {
+                bool on = reached > 0 && i < failAt;
+                _windowPips[i].enabled = on;
+                if (!on) continue;
+                _windowPips[i].sprite = i < reached ? pipOnSprite : pipOffSprite;
+                _windowPips[i].color = i < reached ? Accent : new Color(Ink.r, Ink.g, Ink.b, 0.5f);
+            }
+        }
+        Text _endAltHint;
         float _hintLeft;
         Text _pauseChapter;
         readonly Text[] _helpLines = new Text[6];
         readonly Image[] _helpDots = new Image[6];
         float _flashA, _flashFade = 1f, _scareLeft;
+        const string AccentHex = "#D64A33";                                  // Accent와 같은 색(글 안에서 색을 나눌 때)
         static readonly Color Accent = new Color(0.84f, 0.29f, 0.20f);       // 불씨 빨강(강조는 이 색 하나. ADR 0024)
         GameObject _goalBox, _promptBox;
         CanvasGroup _goalGroup;
@@ -158,7 +203,7 @@ namespace Majungbul.House
 
         void Awake()
         {
-            _uiFont = uiFontAsset;
+            _uiFont = usePixelFont ? uiFontAsset : null;                    // ADR 0028: 글꼴을 본문 글꼴 하나로 통일한다
             _font = fontAsset;
             if (_font == null) _font = Font.CreateDynamicFontFromOSFont(
                 new[] { "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "Arial" }, 32);
@@ -216,40 +261,42 @@ namespace Majungbul.House
             _barHint = Label(_barBottom, "", 14, TextAnchor.MiddleRight, Dim, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-28, 0));
 
             // 송별불 남은 시간(목표 창 아래)과 누르고 있기 진행(앞 칸 안내 위)
-            _fireBar = Gauge(root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -112), new Vector2(240, -96), Color.white, gaugeFillSkin, fireIcon, out _fireBarRoot);
-            _fireFill = _fireBar.GetComponent<Image>();
+            if (fireLine) BuildEmberLine(root); else BuildCandle(root);     // 남은 불: 아래 가장자리의 불씨 선(기본) 또는 왼쪽 아래의 초
+            BuildKeyHint(root);                                               // 남은 불: 왼쪽 아래의 초(ADR 0027). 막대는 쓰지 않는다
             _holdBar = Gauge(root, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-100, 74), new Vector2(100, 94), new Color(0.93f, 0.90f, 0.80f), null, null, out _holdBarRoot);
 
-            // 목표 창(왼쪽 위): 날짜·밤 이름 / 지금 할 일 / 도움말 한 줄 / 진행 표시. 밀려 들어오는 움직임은 바깥 노드(_goalRoot)에 준다
-            var goalRoot = Node(root, new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, Vector2.zero);
+            // 목표(ADR 0027): 늘 떠 있지 않는다. 할 일이 바뀐 순간에만 위쪽 가운데에 자막처럼 떴다가 사라진다. 다시 보려면 일시 정지 창
+            var goalRoot = Node(root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, Vector2.zero);
             _goalRoot = (RectTransform)goalRoot.transform;
             _goalGroup = goalRoot.AddComponent<CanvasGroup>();
             _goalGroup.alpha = 0f;
-            // ADR 0021: 한 줄짜리 띠로 줄였다. 날짜는 날짜 카드와 일시 정지 창에만, 도움말 한 줄은 바뀐 직후 몇 초만 띠 아래에 보인다
-            _goalBox = Skinned(goalRoot.transform, bannerLeftSkin, new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -56), new Vector2(476, -16)).gameObject;
-            _goalBox.GetComponent<Image>().enabled = false;               // ADR 0022: 띠 없이 글자만(얇은 흰 글씨와 "n/m")
-            _pipText = Px(Label(_goalBox.transform, "", 18, TextAnchor.MiddleLeft, Accent, Vector2.zero, Vector2.one, new Vector2(10, 0), new Vector2(-396, 0)));   // ADR 0024: "0/3"을 앞에 빨갛게
-            _pips = new Image[12];
-            for (int i = 0; i < _pips.Length; i++)
-            {
-                _pips[i] = Icon(_goalBox.transform, pipOffSprite, new Vector2(0, 1), Vector2.zero);
-                _pips[i].enabled = false;
-            }
-            _goalText = Px(Label(_goalBox.transform, "", 18, TextAnchor.MiddleLeft, Ink, Vector2.zero, Vector2.one, new Vector2(68, 0), new Vector2(-40, 0)));
+            _goalBox = Node(goalRoot.transform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-500, -92), new Vector2(500, -52));   // 알림과 같은 자리(둘은 함께 뜨지 않는다. ADR 0029). 12/13 20시: 30만큼 위로
+            _pips = new Image[0];
+            _goalText = Label(_goalBox.transform, "", 23, TextAnchor.MiddleCenter, Ink, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             _goalText.horizontalOverflow = HorizontalWrapMode.Overflow;
-            _goalHint = Label(goalRoot.transform, "", 15, TextAnchor.UpperLeft, new Color(Ink.r, Ink.g, Ink.b, 0f), new Vector2(0, 1), new Vector2(0, 1), new Vector2(84, -86), new Vector2(700, -60));
+            _goalRules = new RectTransform[2];                               // 글 양옆의 짧은 붉은 선
+            for (int i = 0; i < 2; i++)
+            {
+                var rule = Node(_goalBox.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-19, 0), new Vector2(19, 1)).AddComponent<Image>();
+                rule.color = new Color(Accent.r, Accent.g, Accent.b, 0.9f);
+                rule.raycastTarget = false;
+                _goalRules[i] = (RectTransform)rule.transform;
+            }
+            _goalHint = Label(goalRoot.transform, "", 15, TextAnchor.UpperCenter, new Color(Ink.r, Ink.g, Ink.b, 0.62f), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-500, -124), new Vector2(500, -98));
             // 목표가 화면 밖일 때 그쪽을 가리키는 화살
             if (arrowSprite != null) _goalArrow = Icon(root, arrowSprite, new Vector2(0.5f, 0.5f), Vector2.zero);
             else _goalArrow = Label(root, "▲", 30, TextAnchor.MiddleCenter, Accent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-24, -24), new Vector2(24, 24));
             _goalArrow.enabled = false;
             // 방 이름(들어설 때 잠깐 뜨는 띠, 위쪽 가운데)
-            _roomBox = Skinned(root, bannerSkin, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-160, -64), new Vector2(160, -16)).gameObject;
+            // ADR 0029: 위쪽 가운데에는 한 번에 글 하나만 둔다. 방 이름은 왼쪽 위로 옮기고 띠를 뺀다
+            _roomBox = Node(root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -58), new Vector2(328, -22));
             _roomHome = ((RectTransform)_roomBox.transform).anchoredPosition;
             _roomGroup = _roomBox.AddComponent<CanvasGroup>();
             _roomGroup.alpha = 0f;
-            _roomText = Label(_roomBox.transform, "", 22, TextAnchor.MiddleCenter, Ink, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            _roomText = Label(_roomBox.transform, "", 18, TextAnchor.MiddleLeft, new Color(Ink.r, Ink.g, Ink.b, 0.75f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             // 알림 한 줄(방 이름 띠 아래): 소리를 냈을 때 아이가 들었는지 같은 결과를 잠깐 알려 준다(ADR 0020)
-            _noteBox = Skinned(root, bannerSkin, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-200, -122), new Vector2(200, -80)).gameObject;
+            _noteBox = Skinned(root, bannerSkin, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-200, -93), new Vector2(200, -51)).gameObject;
+            _noteBox.GetComponent<Image>().enabled = false;                 // ADR 0029: 띠 없이 글자만(목표 글과 같은 모습)
             _noteHome = ((RectTransform)_noteBox.transform).anchoredPosition;
             _noteGroup = _noteBox.AddComponent<CanvasGroup>();
             _noteGroup.alpha = 0f;
@@ -294,8 +341,11 @@ namespace Majungbul.House
 
             // 앞 칸 안내(E로 할 수 있는 일): 아래 가운데의 띠. 너비는 글 길이에 맞춘다(SetPrompt)
             _promptBox = Skinned(root, bannerSkin, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-150, 22), new Vector2(150, 70)).gameObject;
-            Keycap(_promptBox.transform, new Vector2(0, 0.5f), new Vector2(72, 0), "E");
+            _promptKey = Keycap(_promptBox.transform, new Vector2(0, 0.5f), new Vector2(72, 0), "E");
             _promptText = Label(_promptBox.transform, "", 18, TextAnchor.MiddleLeft, Ink, Vector2.zero, Vector2.one, new Vector2(98, 0), new Vector2(-12, 0));
+            _promptWave = Label(_promptBox.transform, ")))", 18, TextAnchor.MiddleLeft, Accent, Vector2.zero, Vector2.one, new Vector2(98, 0), new Vector2(40, 0));
+            _promptWave.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _promptWave.enabled = false;
             _promptText.horizontalOverflow = HorizontalWrapMode.Overflow;
             _promptBox.SetActive(false);
 
@@ -400,21 +450,28 @@ namespace Majungbul.House
             endShade.sprite = shadeSprite;
             endShade.color = shadeSprite != null ? new Color(1f, 1f, 1f, 0.75f) : new Color(0f, 0f, 0f, 0f);
             // 글은 왼쪽에 모은다(결말 그림은 오른쪽에 집과 인물이 있고 왼쪽이 어둡다)
-            _endTitle = Label(_ending.transform, "", 44, TextAnchor.MiddleLeft, Ink, new Vector2(0, 0.5f), new Vector2(0.6f, 0.5f), new Vector2(96, 50), new Vector2(0, 150));
+            _endTitle = Label(_ending.transform, "", 44, TextAnchor.MiddleLeft, Ink, new Vector2(0, 0.5f), new Vector2(0.6f, 0.5f), new Vector2(96, 120), new Vector2(0, 220));
             _endTitle.fontSize = endingTitleFontSize;
-            Icon(_ending.transform, dividerSprite, new Vector2(0, 0.5f), new Vector2(236, 34));
-            _endLine = Label(_ending.transform, "", 22, TextAnchor.UpperLeft, Ink, new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(98, -70), new Vector2(0, 8));
+            Icon(_ending.transform, dividerSprite, new Vector2(0, 0.5f), new Vector2(236, 104));
+            // ADR 0028: 결말 글을 한 문장에서 여러 줄로 늘렸다. 제목을 위로 올리고 글 자리를 넓힌다(19포인트, 여덟 줄 안팎)
+            _endLine = Label(_ending.transform, "", 19, TextAnchor.UpperLeft, Ink, new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(98, -170), new Vector2(0, 84));
             _endLine.lineSpacing = 1.2f;
-            _endNote = Label(_ending.transform, "", 16, TextAnchor.UpperLeft, Dim, new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(98, -200), new Vector2(0, -96));
+            _endLine.verticalOverflow = VerticalWrapMode.Overflow;
+            _endNote = Label(_ending.transform, "", 15, TextAnchor.UpperLeft, Dim, new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(98, -270), new Vector2(0, -190));
             _endNote.lineSpacing = 1.25f;
-            Label(_ending.transform, "R  다시 하기      Shift+R  처음부터", 15, TextAnchor.MiddleLeft, Dim, new Vector2(0, 0), new Vector2(1, 0), new Vector2(98, 36), new Vector2(0, 76));
+            // 결말의 안내도 다른 화면과 같은 키 모양으로(ADR 0026). 한 판짜리에서는 "처음부터"를 보이지 않는다(SetCompactMenus)
+            Keycap(_ending.transform, new Vector2(0, 0), new Vector2(113, 56), "R");
+            Label(_ending.transform, "다시 하기", 15, TextAnchor.MiddleLeft, Dim, new Vector2(0, 0), new Vector2(0, 0), new Vector2(139, 40), new Vector2(300, 72));
+            _endAltHint = Label(_ending.transform, "Shift+R  처음부터", 15, TextAnchor.MiddleLeft, new Color(Dim.r, Dim.g, Dim.b, 0.35f), new Vector2(0, 0), new Vector2(0, 0), new Vector2(250, 40), new Vector2(520, 72));
             _ending.SetActive(false);
 
             // 일시 정지(맨 위): 화면을 어둡게 하고 가운데 창에 메뉴를 띄운다. 입력은 PauseTick이 받는다
             _pause = Node(root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            _pause.AddComponent<Image>().color = new Color(0f, 0f, 0.01f, 0.72f);
+            _pause.AddComponent<Image>().color = new Color(0f, 0f, 0.01f, 0.86f);   // 뒤의 게임 화면이 비쳐 어수선하지 않게 더 어둡게(ADR 0028)
+            _pauseGoal = Label(_pause.transform, "", 18, TextAnchor.MiddleCenter, new Color(Ink.r, Ink.g, Ink.b, 0.8f), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-500, -84), new Vector2(500, -48));
+            _pauseGoalHint = Label(_pause.transform, "", 15, TextAnchor.UpperCenter, new Color(Ink.r, Ink.g, Ink.b, 0.6f), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-500, -116), new Vector2(500, -90));
             _pauseWin = Panel(_pause.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-220, -240), new Vector2(220, 240));
-            var pauseTitle = Px(Label(_pauseWin.transform, Spaced("잠시 멈춤"), 34, TextAnchor.MiddleCenter, Ink, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -96), new Vector2(0, -22)), 33);
+            var pauseTitle = Px(Label(_pauseWin.transform, "잠시 멈춤", 24, TextAnchor.MiddleCenter, new Color(Ink.r, Ink.g, Ink.b, 0.85f), new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -96), new Vector2(0, -22)), 33);
             _pauseChapter = Label(_pauseWin.transform, "", 14, TextAnchor.MiddleCenter, new Color(GoldText.r, GoldText.g, GoldText.b, 0.8f), new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 62), new Vector2(0, 86));   // 지금 밤(창 아래쪽)
             Icon(_pauseWin.transform, dividerSprite, new Vector2(0.5f, 1), new Vector2(0, -104));
             _pauseSel = Skinned(_pauseWin.transform, selectSkin, new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, Vector2.zero);
@@ -471,6 +528,30 @@ namespace Majungbul.House
         /// <summary>일시 정지 메뉴에서 정한 일. HouseFlow가 받아 실행한다.</summary>
         public enum PauseAction { None, Resume, Save, RestartNight, RestartAll, Quit }
 
+        // 줄인 메뉴(ADR 0025): 밤이 하나뿐인 한 판짜리에서는 이어서·저장하기·처음부터가 뜻이 없어 뺀다.
+        // _pauseMap[k] = 화면의 k번째 줄에 놓이는 항목 번호(PauseLabels 기준)
+        bool _compact;
+        int[] _pauseMap = { 0, 1, 2, 3, 4, 5 };
+
+        /// <summary>메뉴를 줄인다. 타이틀은 "시작하기 · 도움말", 일시 정지는 "계속하기 · 다시 하기 · 도움말 · 게임 끝내기".</summary>
+        public void SetCompactMenus(bool on)
+        {
+            _compact = on;
+            if (_endAltHint != null) _endAltHint.text = on ? "" : "Shift+R  처음부터";
+            if (_pauseChapter != null) _pauseChapter.enabled = !on;      // 밤이 하나뿐이면 날짜 줄은 뜻이 없다(ADR 0028)
+            _pauseMap = on ? new[] { 0, 2, 4, 5 } : new[] { 0, 1, 2, 3, 4, 5 };
+            if (_pauseItems == null) return;
+            for (int k = 0; k < _pauseItems.Length; k++)
+                _pauseItems[k].text = k < _pauseMap.Length ? PauseLabel(_pauseMap[k]) : "";
+            var win = (RectTransform)_pauseWin.transform;                // 줄 수에 맞춰 창 높이를 줄인다(위아래로 44씩)
+            float half = on ? 196f : 240f;
+            win.offsetMin = new Vector2(win.offsetMin.x, -half);
+            win.offsetMax = new Vector2(win.offsetMax.x, half);
+        }
+
+        string PauseLabel(int item) => _compact && item == 2 ? "다시 하기" : PauseLabels[item];
+        string PauseAskText(int item) => _compact && item == 2 ? "한 번 더 누르면 처음부터 다시 한다" : PauseAsk[item];
+
         /// <summary>
         /// 일시 정지 메뉴의 입력을 한 프레임 처리한다(일시 정지 중 HouseFlow가 매 프레임 부른다).
         /// ↑↓로 고르고 E/Space/Enter로 정한다. Esc는 계속하기. 되돌릴 수 없는 항목(다시 하기·끝내기)은 한 번 더 눌러야 실행된다.
@@ -492,7 +573,7 @@ namespace Majungbul.House
                      - (kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame ? 1 : 0);
             if (move != 0)
             {
-                _pauseIndex = (_pauseIndex + move + PauseLabels.Length) % PauseLabels.Length;
+                _pauseIndex = (_pauseIndex + move + _pauseMap.Length) % _pauseMap.Length;
                 _pauseAsk = -1;
                 _pauseNote.text = "";
                 PlayUi(_uiMove, 0.7f);
@@ -500,19 +581,20 @@ namespace Majungbul.House
             }
             if (!confirm) return PauseAction.None;
             PlayUi(_uiConfirm, 0.9f);
-            switch (_pauseIndex)
+            int item = _pauseMap[_pauseIndex];                          // 화면의 줄 → 항목 번호
+            switch (item)
             {
                 case 0: return PauseAction.Resume;
                 case 1: return PauseAction.Save;
                 case 4: _pauseWin.SetActive(false); _helpWin.SetActive(true); return PauseAction.None;
                 default:
-                    if (_pauseAsk != _pauseIndex)
+                    if (_pauseAsk != item)
                     {
-                        _pauseAsk = _pauseIndex;
-                        _pauseNote.text = PauseAsk[_pauseIndex];
+                        _pauseAsk = item;
+                        _pauseNote.text = PauseAskText(item);
                         return PauseAction.None;
                     }
-                    return _pauseIndex == 2 ? PauseAction.RestartNight : _pauseIndex == 3 ? PauseAction.RestartAll : PauseAction.Quit;
+                    return item == 2 ? PauseAction.RestartNight : item == 3 ? PauseAction.RestartAll : PauseAction.Quit;
             }
         }
 
@@ -575,20 +657,38 @@ namespace Majungbul.House
                 pips = new string('●', done) + new string('○', total - done);
                 title = title.Substring(0, open).TrimEnd();
             }
-            if (title != _goalTitle && title != "")
+            bool titleChanged = title != _goalTitle;                         // 진행 수만 바뀐 경우에는 도움말 줄 없이 한 줄만 다시 뜬다(ADR 0029)
+            string key = title + "#" + pipDone + "/" + pipTotal;
+            bool changed = key != _goalKey && title != "";
+            _goalKey = key;
+            if (changed)
             {
-                _goalFlash = 1f;
-                if (_goalShown > 0.5f) _goalShown = 0.35f;              // 이미 떠 있으면 살짝 다시 밀려 들어온다
+                _goalLeft = goalShowSeconds;                            // 할 일이나 진행 수가 바뀌면 다시 잠깐 보인다
+                _goalHint.enabled = titleChanged;
+                if (_goalShown > 0.5f) _goalShown = 0.35f;
                 PlayUi(_uiMove, 0.6f);
             }
             _goalTitle = title;
             if (title == "") return;                                    // 글은 남겨 두고 창만 사라지게 한다(Update)
-            _goalText.text = title;
-            if (_goalHint.text != hint) _hintLeft = goalHintSeconds;     // 도움말이 바뀌면 다시 몇 초 보인다
+            // 진행 수("1/3")와 가운뎃점 뒤의 말은 불씨 빨강으로 나눈다
+            string shown = title;
+            int dot = shown.IndexOf(" · ");
+            if (dot >= 0) shown = shown.Substring(0, dot) + "   <color=" + AccentHex + ">" + shown.Substring(dot + 3) + "</color>";
+            if (pipTotal > 0) shown += "   <color=" + AccentHex + ">" + pipDone + "/" + pipTotal + "</color>";
+            _goalText.text = shown;
             _goalHint.text = hint;
+            float halfW = _goalText.preferredWidth * 0.5f;
+            if (_goalRules != null)
+            {
+                _goalRules[0].anchoredPosition = new Vector2(-halfW - 40f, 0f);
+                _goalRules[1].anchoredPosition = new Vector2(halfW + 40f, 0f);
+            }
+            if (_pauseGoal != null)                                          // 일시 정지 창 위에도 같은 글을 둔다(사라진 뒤 다시 볼 곳)
+            {
+                _pauseGoal.text = pipTotal > 0 ? title + "  " + pipDone + "/" + pipTotal : title.Replace(" · ", "  ");
+                _pauseGoalHint.text = hint;
+            }
             bool pipArt = false;                                             // ADR 0022: 점 대신 "1/3" 글자로 보인다
-            _pipText.text = pipTotal > 0 ? pipDone + "/" + pipTotal : "";
-            ((RectTransform)_goalText.transform).offsetMin = new Vector2(pipTotal > 0 ? 68 : 10, 0);   // 진행 수가 없으면 할 일을 왼쪽으로 붙인다
             for (int i = 0; i < _pips.Length; i++)
             {
                 bool on = pipArt && i < pipTotal;
@@ -676,7 +776,11 @@ namespace Majungbul.House
                 _cg.color = new Color(1f, 1f, 1f, 0f);
             }
             _cg.sprite = picture;
-            _cg.transform.SetSiblingIndex(_msgBox.transform.GetSiblingIndex());
+            // 대사 창 바로 아래에 둔다. 이미 대사 창보다 뒤(위)에 있을 때만 옮긴다: 앞에 있는 것을 대사 창 자리로 옮기면
+            // 대사 창이 한 칸 당겨져 그림이 대사 창을 덮었다(12/13 실행, 두 번째 그림에서 대사 창이 흐리게 보임)
+            if (_cg.transform.GetSiblingIndex() > _msgBox.transform.GetSiblingIndex())
+                _cg.transform.SetSiblingIndex(_msgBox.transform.GetSiblingIndex());
+            if (_miniRoot != null && _miniRoot.activeSelf) { _miniRoot.SetActive(false); _cgHidMini = true; }   // 그림 위에 지도가 뜨지 않게
             if (_cgRoutine != null) StopCoroutine(_cgRoutine);
             _cgRoutine = StartCoroutine(CgRoutine(fadeIn, hold, fadeOut, alpha));
         }
@@ -710,6 +814,7 @@ namespace Majungbul.House
             }
             _cg.color = new Color(1f, 1f, 1f, 0f);
             _cgRoutine = null;
+            if (_cgHidMini) { _cgHidMini = false; if (_miniRoot != null) _miniRoot.SetActive(true); }
         }
 
         void UpdateScare()
@@ -732,14 +837,25 @@ namespace Majungbul.House
         void UpdateHud()
         {
             float dt = Time.unscaledDeltaTime;
-            bool show = _hudOn && _goalTitle != "" && !_title.activeSelf;
-            _goalShown = Mathf.MoveTowards(_goalShown, show ? 1f : 0f, dt / 0.35f);
-            _goalFlash = Mathf.MoveTowards(_goalFlash, 0f, dt / Mathf.Max(0.05f, goalFlashSeconds));
+            bool hudFree = _hudOn && !_title.activeSelf && !_pause.activeSelf;
+            bool noticeOn = _noteRoutine != null;                           // 알림이 떠 있는 동안 목표 글은 기다린다(같은 자리에 글 하나만)
+            if (hudFree && !noticeOn && !MessageOpen && !ChoiceOpen) _goalLeft = Mathf.Max(0f, _goalLeft - dt);   // 대사·일시 정지·알림 중에는 시간을 세지 않는다
+            bool show = hudFree && !noticeOn && _goalTitle != "" && _goalLeft > 0f;
+            _goalShown = Mathf.MoveTowards(_goalShown, show ? 1f : 0f, dt / (show ? 0.35f : noticeOn ? 0.12f : 0.8f));
+            if (_pause.activeSelf) _goalShown = 0f;                         // 일시 정지 화면 위쪽에 같은 글이 따로 있으므로 겹치지 않게 바로 지운다(12/13 실행)
             _goalGroup.alpha = _goalShown;
-            _goalRoot.anchoredPosition = new Vector2(-goalSlide * (1f - _goalShown) * (1f - _goalShown), 0f);
-            _goalText.color = Color.Lerp(Ink, Accent, _goalFlash);
-            _hintLeft = Mathf.Max(0f, _hintLeft - dt);
-            _goalHint.color = new Color(Ink.r, Ink.g, Ink.b, 0.72f * Mathf.Clamp01(_hintLeft));   // 마지막 1초에 걸쳐 사라진다
+            _goalRoot.anchoredPosition = new Vector2(0f, 8f * (1f - _goalShown) * (1f - _goalShown));   // 살짝 내려앉으며 나타난다
+            UpdateCandle();
+            UpdateEmberLine();
+            if (_keyHintGroup != null)
+            {
+                bool free = hudFree && !MessageOpen && !ChoiceOpen;         // 대사 창이 오른쪽 아래를 덮으므로 그동안은 숨기고 시간도 세지 않는다
+                if (free) _keyHintLeft = Mathf.Max(0f, _keyHintLeft - dt);
+                _keyHintShown = Mathf.MoveTowards(_keyHintShown, free && _keyHintLeft > 0f ? 1f : 0f, dt / 0.4f);
+                _keyHintGroup.alpha = _keyHintShown;
+            }
+            if (_promptWave != null && _promptWaveOn)                        // "아이 부르기" 옆의 소리 표시: ) → )) → )))
+                _promptWave.text = new string(')', 1 + (int)(Time.unscaledTime * 3.5f) % 3);
 
             bool arrow = _arrowOn && _hudOn && !MessageOpen && !ChoiceOpen;
             _goalArrow.enabled = arrow;
@@ -789,6 +905,15 @@ namespace Majungbul.House
         }
 
         /// <summary>목표 줄·조작 안내·미니맵을 숨기거나 다시 보인다(컷신 중에는 숨긴다).</summary>
+        /// <summary>미니맵을 켜거나 끈다(M 키와 같은 일). 지도가 아직 만들어지지 않았으면 아무것도 하지 않는다.</summary>
+        public void ShowMinimap(bool on)
+        {
+            if (_miniRoot == null || _miniTex == null) return;
+            if (on && _cg != null && _cg.color.a > 0.01f) { _cgHidMini = true; return; }   // 그림이 떠 있으면 그림이 사라질 때 켠다
+            if (!on) _cgHidMini = false;
+            _miniRoot.SetActive(on);
+        }
+
         public void SetHud(bool on)
         {
             _hudOn = on;
@@ -832,7 +957,11 @@ namespace Majungbul.House
         /// </summary>
         public IEnumerator TitleMenu(string name, bool canContinue, string continueLabel, string help)
         {
-            string[] items = { "처음부터", string.IsNullOrEmpty(continueLabel) ? "이어서" : continueLabel, "도움말" };
+            string[] all = { _compact ? "시작하기" : "처음부터", string.IsNullOrEmpty(continueLabel) ? "이어서" : continueLabel, "도움말" };
+            int[] map = _compact ? new[] { 0, 2 } : new[] { 0, 1, 2 };   // 화면의 줄 → 항목 번호(0 처음부터, 1 이어서, 2 도움말)
+            var items = new string[map.Length];
+            for (int k = 0; k < map.Length; k++) items[k] = all[map[k]];
+            for (int k = map.Length; k < _titleItems.Length; k++) _titleItems[k].text = "";
             SetBlack(1f);
             _titleName.text = Spaced(name);
             _titleHint.text = "정하기";
@@ -857,7 +986,7 @@ namespace Majungbul.House
                 _titleGroup.alpha = Mathf.Clamp01((shown - 0.6f) / 0.9f);       // 글과 메뉴는 그림보다 조금 늦게 나타난다
                 for (int i = 0; i < items.Length; i++)
                 {
-                    bool off = i == 1 && !canContinue;
+                    bool off = map[i] == 1 && !canContinue;
                     _titleItems[i].text = items[i];
                     _titleItems[i].color = off ? new Color(Dim.r, Dim.g, Dim.b, 0.35f) : i == sel ? Ink : Dim;
                 }
@@ -882,20 +1011,20 @@ namespace Majungbul.House
                         if (move != 0)
                         {
                             sel = (sel + move + items.Length) % items.Length;
-                            if (sel == 1 && !canContinue) sel = (sel + move + items.Length) % items.Length;
+                            if (map[sel] == 1 && !canContinue) sel = (sel + move + items.Length) % items.Length;
                             PlayUi(_uiMove, 0.7f);
                         }
                         if (confirm)
                         {
                             PlayUi(_uiConfirm, 0.9f);
-                            if (sel == 2) _helpWin.SetActive(true);
+                            if (map[sel] == 2) _helpWin.SetActive(true);
                             else break;
                         }
                     }
                 }
                 yield return null;
             }
-            TitleChoice = sel;
+            TitleChoice = map[sel];
             _title.SetActive(false);
             yield return null;                                         // 같은 키 입력이 다음 화면을 넘기지 않게 한 프레임 쉰다
         }
@@ -903,10 +1032,189 @@ namespace Majungbul.House
         /// <summary>송별불 남은 시간 막대(0~1). show가 false면 숨긴다.</summary>
         public void SetFireBar(float fraction, bool show)
         {
-            SetBar(_fireBarRoot, _fireBar, fraction, show);
-            if (show && _fireFill != null)                               // 4분의 1 아래로 내려가면 붉게 깜빡인다
-                _fireFill.color = fraction < 0.25f
-                    ? Color.Lerp(Color.white, new Color(1f, 0.35f, 0.3f), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f)) : Color.white;
+            var fireRoot = _emberRoot != null ? _emberRoot : _candleRoot;
+            if (fireRoot == null) return;
+            if (fireRoot.activeSelf != show) fireRoot.SetActive(show);
+            _fireFraction = Mathf.Clamp01(fraction);
+        }
+
+        void BuildKeyHint(Transform root)
+        {
+            var go = Node(root, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-560, 28), new Vector2(-28, 64));
+            _keyHintGroup = go.AddComponent<CanvasGroup>();
+            _keyHintGroup.alpha = 0f;
+            _keyHintCaps = new RectTransform[KeyHintSlots];
+            _keyHintKeys = new Text[KeyHintSlots];
+            _keyHintUses = new Text[KeyHintSlots];
+            for (int i = 0; i < KeyHintSlots; i++)
+            {
+                var cap = Keycap(go.transform, new Vector2(1, 0.5f), Vector2.zero, "");
+                _keyHintCaps[i] = (RectTransform)cap.transform;
+                _keyHintKeys[i] = _lastKeyText;
+                _keyHintUses[i] = Label(go.transform, "", 15, TextAnchor.MiddleLeft, new Color(Ink.r, Ink.g, Ink.b, 0.8f),
+                    new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-100, -14), new Vector2(0, 14));
+                _keyHintUses[i].horizontalOverflow = HorizontalWrapMode.Overflow;
+                cap.SetActive(false);
+            }
+        }
+
+        /// <summary>
+        /// 키 안내를 오른쪽 아래에 seconds초 보인다. pairs = 키, 하는 일, 키, 하는 일 … (최대 3쌍). 예: ShowKeyHint(6, "방향키", "이동", "Shift", "달리기").
+        /// 위쪽 가운데의 알림·목표 글과 섞이지 않게 자리를 따로 둔다(제작자 요청, 12/13).
+        /// </summary>
+        public void ShowKeyHint(float seconds, params string[] pairs)
+        {
+            if (_keyHintGroup == null || pairs == null) return;
+            int n = Mathf.Min(KeyHintSlots, pairs.Length / 2);
+            float x = 0f;                                                    // 오른쪽 끝에서 왼쪽으로 채워 나간다
+            for (int i = KeyHintSlots - 1; i >= 0; i--)
+            {
+                bool on = i < n;
+                _keyHintCaps[i].gameObject.SetActive(on);
+                _keyHintUses[i].text = on ? pairs[i * 2 + 1] : "";
+                if (!on) continue;
+                _keyHintKeys[i].text = pairs[i * 2];
+                float useW = _keyHintUses[i].preferredWidth;
+                var useRt = (RectTransform)_keyHintUses[i].transform;
+                useRt.offsetMax = new Vector2(-x, 14f);
+                useRt.offsetMin = new Vector2(-x - useW, -14f);
+                x += useW + 8f;
+                float capW = Mathf.Max(28f, _keyHintKeys[i].preferredWidth + 16f);
+                _keyHintCaps[i].sizeDelta = new Vector2(capW, 30f);
+                _keyHintCaps[i].anchoredPosition = new Vector2(-x - capW * 0.5f, 0f);
+                x += capW + 24f;
+            }
+            _keyHintLeft = seconds;
+        }
+
+        /// <summary>
+        /// 왼쪽 아래의 초(ADR 0027). 그림 파일 없이 사각형과 기존 불 아이콘으로 만든다: 받침, 몸통(오른쪽 그늘·녹은 윗면·촛농), 불꽃, 둘레의 빛.
+        /// 몸통 높이가 남은 불이다(SetFireBar). 초 아래의 마름모 셋은 아이가 창에 닿은 횟수다(SetWindowCount).
+        /// </summary>
+        /// <summary>가운데가 밝고 가장자리로 사라지는 둥근 빛 그림. 실행 중에 한 번 만든다(에셋 아님).</summary>
+        Texture2D GlowTexture()
+        {
+            if (_glowTex != null) return _glowTex;
+            var tex = new Texture2D(32, 32, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+            for (int y = 0; y < 32; y++)
+                for (int x = 0; x < 32; x++)
+                {
+                    float d = Mathf.Sqrt((x - 15.5f) * (x - 15.5f) + (y - 15.5f) * (y - 15.5f)) / 15.5f;
+                    float k = Mathf.Clamp01(1f - d);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, k * k));
+                }
+            tex.Apply();
+            _glowTex = tex;
+            return tex;
+        }
+
+        /// <summary>
+        /// 남은 불 = 화면 맨 아래 가장자리의 불씨 선. 왼쪽 끝에서 시작해 남은 만큼만 이어지고, 타 들어가는 끝에 작은 불꽃이 있다.
+        /// 다 탄 자리에는 아주 옅은 선만 남는다. 선 왼쪽 위의 마름모 셋은 아이가 창에 닿은 횟수다(SetWindowCount).
+        /// </summary>
+        void BuildEmberLine(Transform root)
+        {
+            _emberRoot = Node(root, Vector2.zero, new Vector2(1, 0), Vector2.zero, new Vector2(0, 40));
+            var rest = Node(_emberRoot.transform, Vector2.zero, new Vector2(1, 0), new Vector2(0, 3), new Vector2(0, 4)).AddComponent<Image>();   // 다 탄 자리
+            rest.color = new Color(Ink.r, Ink.g, Ink.b, 0.10f); rest.raycastTarget = false;
+            _emberFillImage = Node(_emberRoot.transform, Vector2.zero, new Vector2(1, 0), new Vector2(0, 3), new Vector2(0, 6)).AddComponent<Image>();   // 남은 불(두께 3)
+            _emberFillImage.color = new Color(0.81f, 0.23f, 0.16f); _emberFillImage.raycastTarget = false;
+            _emberFill = (RectTransform)_emberFillImage.transform;
+            var hot = Node(_emberFill, new Vector2(0, 1), Vector2.one, new Vector2(0, -1), Vector2.zero).AddComponent<Image>();   // 윗줄만 밝게
+            hot.color = new Color(0.94f, 0.47f, 0.31f); hot.raycastTarget = false;
+            var haze = Node(_emberFill, new Vector2(0, 1), Vector2.one, Vector2.zero, new Vector2(0, 3)).AddComponent<Image>();   // 선 위의 옅은 불빛
+            haze.color = new Color(0.94f, 0.47f, 0.31f, 0.16f); haze.raycastTarget = false;
+            var tip = Node(_emberRoot.transform, new Vector2(1, 0), new Vector2(1, 0), Vector2.zero, Vector2.zero);   // 타 들어가는 끝
+            _emberTip = (RectTransform)tip.transform;
+            var glow = Node(tip.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-30, -8), new Vector2(30, 30)).AddComponent<RawImage>();
+            glow.texture = GlowTexture();
+            glow.color = new Color(1f, 0.5f, 0.28f, 0.5f);
+            glow.raycastTarget = false;
+            _emberFlame = Icon(tip.transform, fireIcon, new Vector2(0.5f, 0.5f), new Vector2(0, 15));
+            _windowPips = new Image[3];
+            for (int i = 0; i < 3; i++)
+            {
+                _windowPips[i] = Icon(_emberRoot.transform, pipOffSprite, Vector2.zero, new Vector2(30 + i * 16, 20), 0.75f);
+                _windowPips[i].transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                _windowPips[i].enabled = false;
+            }
+            _emberRoot.SetActive(false);
+        }
+
+        void UpdateEmberLine()
+        {
+            if (_emberRoot == null || !_emberRoot.activeSelf) return;
+            float f = Mathf.Clamp01(_fireFraction);
+            _emberFill.anchorMax = new Vector2(f, 0f);                       // 선의 길이 = 남은 불
+            _emberTip.anchorMin = new Vector2(f, 0f);
+            _emberTip.anchorMax = new Vector2(f, 0f);
+            float t = Time.unscaledTime;
+            bool low = f < 0.25f;                                            // 1/4 아래: 불꽃이 크게 흔들리고 선이 깜빡인다
+            float flick = 1f + (low ? 0.16f : 0.06f) * Mathf.Sin(t * (low ? 19f : 11f)) + 0.03f * Mathf.Sin(t * 27f);
+            if (_emberFlame != null) _emberFlame.transform.localScale = new Vector3(1f, flick, 1f);
+            if (_emberFillImage != null)
+                _emberFillImage.color = new Color(0.81f, 0.23f, 0.16f, low ? 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(t * 6f)) : 1f);
+        }
+
+        void BuildCandle(Transform root)
+        {
+            _candleRoot = Node(root, Vector2.zero, Vector2.zero, new Vector2(20, 14), new Vector2(120, 200));
+            var tex = GlowTexture();
+            var glow = Node(_candleRoot.transform, Vector2.zero, Vector2.zero, new Vector2(-44, 0), new Vector2(116, 160)).AddComponent<RawImage>();
+            glow.texture = tex;
+            glow.color = new Color(1f, 0.5f, 0.28f, 0.3f);
+            glow.raycastTarget = false;
+            _candleGlow = (RectTransform)glow.transform;
+            Box(_candleRoot.transform, new Vector2(18, 26), new Vector2(54, 31), new Color(0.36f, 0.27f, 0.20f));   // 받침
+            Box(_candleRoot.transform, new Vector2(18, 30), new Vector2(54, 31), new Color(0.55f, 0.42f, 0.31f));
+            var wax = Box(_candleRoot.transform, new Vector2(24, 31), new Vector2(48, 31 + candleFull), new Color(0.87f, 0.83f, 0.77f));
+            _candleWax = (RectTransform)wax.transform;
+            var shade = Node(wax.transform, new Vector2(0.667f, 0), Vector2.one, Vector2.zero, Vector2.zero).AddComponent<Image>();   // 오른쪽 그늘
+            shade.color = new Color(0.69f, 0.63f, 0.57f); shade.raycastTarget = false;
+            var top = Node(wax.transform, new Vector2(0, 1), Vector2.one, new Vector2(0, -4), Vector2.zero).AddComponent<Image>();    // 녹은 윗면
+            top.color = new Color(0.96f, 0.93f, 0.86f); top.raycastTarget = false;
+            var drip = Node(wax.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(4, -13), new Vector2(6, -4)).AddComponent<Image>();   // 촛농
+            drip.color = new Color(0.96f, 0.93f, 0.86f); drip.raycastTarget = false;
+            _candleFlame = Icon(wax.transform, fireIcon, new Vector2(0.5f, 1), new Vector2(0, 18), 2f);
+            _windowPips = new Image[3];
+            for (int i = 0; i < 3; i++)
+            {
+                _windowPips[i] = Icon(_candleRoot.transform, pipOffSprite, Vector2.zero, new Vector2(36 + (i - 1) * 15, 12), 0.75f);
+                _windowPips[i].transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                _windowPips[i].enabled = false;
+            }
+            _candleRoot.SetActive(false);
+        }
+
+        static Image Box(Transform parent, Vector2 min, Vector2 max, Color color)
+        {
+            var img = Node(parent, Vector2.zero, Vector2.zero, min, max).AddComponent<Image>();
+            img.color = color;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        void UpdateCandle()
+        {
+            if (_candleRoot == null || !_candleRoot.activeSelf) return;
+            float h = Mathf.Lerp(candleMin, candleFull, _fireFraction);
+            _candleWax.offsetMax = new Vector2(48f, 31f + h);
+            float t = Time.unscaledTime;
+            bool low = _fireFraction < 0.25f;                                // 1/4 아래: 불꽃이 크게 흔들리고 꺼질 듯 깜빡인다
+            float flick = 1f + (low ? 0.16f : 0.06f) * Mathf.Sin(t * (low ? 19f : 11f)) + 0.03f * Mathf.Sin(t * 27f);
+            if (_candleFlame != null)
+            {
+                _candleFlame.transform.localScale = new Vector3(1f, flick, 1f);
+                _candleFlame.color = new Color(1f, 1f, 1f, low ? 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(t * 6f)) : 1f);
+            }
+            if (_candleGlow != null)
+            {
+                float cy = 31f + h + 20f;                                    // 빛의 가운데 = 불꽃
+                float r = 80f * (0.75f + 0.25f * _fireFraction) * (1f + 0.04f * Mathf.Sin(t * 9f));
+                _candleGlow.offsetMin = new Vector2(36f - r, cy - r);
+                _candleGlow.offsetMax = new Vector2(36f + r, cy + r);
+            }
         }
 
         /// <summary>E를 누르고 있는 동안의 진행 막대(0~1).</summary>
@@ -969,7 +1277,7 @@ namespace Majungbul.House
         IEnumerator NoticeRoutine(string text, bool good, float seconds)
         {
             _noteText.text = text;
-            _noteText.color = good ? GoldText : new Color(Ink.r, Ink.g, Ink.b, 0.7f);
+            _noteText.color = good ? Ink : new Color(Ink.r, Ink.g, Ink.b, 0.7f);   // ADR 0029: 좋은 소식에도 빨강을 쓰지 않는다(빨강은 경고와 선택에만)
             var rt = (RectTransform)_noteBox.transform;
             float half = Mathf.Max(150f, _noteText.preferredWidth * 0.5f + 90f);   // 글 길이에 맞춘 띠(양 끝은 흐려지는 부분)
             rt.offsetMin = new Vector2(-half, rt.offsetMin.y);
@@ -1029,11 +1337,25 @@ namespace Majungbul.House
         {
             if (_promptText == null) return;
             text = (MessageOpen || ChoiceOpen || !_hudOn) ? "" : (text ?? "");
-            if (text.StartsWith("E ")) text = text.Substring(1).TrimStart();   // "E  살펴보기" → 키 모양 + "살펴보기"
-            if (_promptText.text != text)
+            bool key = text.StartsWith("E ");                                  // E로 할 일이 없는 안내(이미 쓴 물건)는 키 모양 없이 흐리게 보인다(ADR 0026)
+            if (key) text = text.Substring(1).TrimStart();                     // "E  살펴보기" → 키 모양 + "살펴보기"
+            bool wave = text.EndsWith(" )))");                                 // 아이에게 들리는 물건: 글 뒤에 소리 표시를 붙인다(ADR 0027)
+            if (wave) text = text.Substring(0, text.Length - 4);
+            if (_promptText.text != text || wave != _promptWaveOn)
             {
+                _promptWaveOn = wave;
                 _promptText.text = text;
-                float half = (98f + _promptText.preferredWidth + 62f) * 0.5f;      // 왼쪽 흐림 + 키 모양 + 글 + 오른쪽 흐림
+                float left = key ? 98f : 62f;
+                if (_promptKey != null) _promptKey.SetActive(key);
+                _promptText.color = key ? Ink : Dim;
+                ((RectTransform)_promptText.transform).offsetMin = new Vector2(left, 0f);
+                float textW = _promptText.preferredWidth;
+                if (_promptWave != null)
+                {
+                    _promptWave.enabled = wave;
+                    ((RectTransform)_promptWave.transform).offsetMin = new Vector2(left + textW + 10f, 0f);
+                }
+                float half = (left + textW + (wave ? 46f : 0f) + 62f) * 0.5f;      // 왼쪽 흐림 + 키 모양 + 글 (+ 소리 표시) + 오른쪽 흐림
                 var box = (RectTransform)_promptBox.transform;
                 box.offsetMin = new Vector2(-half, box.offsetMin.y);
                 box.offsetMax = new Vector2(half, box.offsetMax.y);
@@ -1375,13 +1697,13 @@ namespace Majungbul.House
         {
             root = Node(parent, aMin, aMax, oMin, oMax);
             float left = 0f;
-            if (icon != null) { Icon(root.transform, icon, new Vector2(0, 0.5f), new Vector2(12, 0)); left = 32f; }
+            if (icon != null) { Icon(root.transform, icon, new Vector2(0, 0.5f), new Vector2(8, 0)); left = 24f; }   // 아이콘 왼쪽 끝 = 상자 왼쪽 끝
             var frame = Skinned(root.transform, gaugeFrameSkin, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(left, -9), new Vector2(0, 9));
-            var inner = Node(frame.transform, Vector2.zero, Vector2.one, new Vector2(4, 4), new Vector2(-4, -4));
+            var inner = Node(frame.transform, Vector2.zero, Vector2.one, new Vector2(2, 6), new Vector2(-2, -6));   // 틀 그림의 어두운 속(높이 6)에 맞춘다
             var fillGo = Node(inner.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var fill = fillGo.AddComponent<Image>();
             fill.sprite = fillSprite;
-            if (fillSprite != null) fill.type = Image.Type.Sliced;       // 끝이 둥근 채움
+            if (fillSprite != null) fill.type = Image.Type.Simple;       // 높이 6에 그대로 늘린다(9조각으로 두면 위아래 가장자리가 눌린다)
             fill.color = fillSprite != null ? Color.white : fillColor;
             fill.raycastTarget = false;
             root.SetActive(false);
@@ -1424,7 +1746,7 @@ namespace Majungbul.House
             var rt = (RectTransform)img.transform;
             rt.sizeDelta = new Vector2(Mathf.Max(28f, 16f + key.Length * 11f), 30f);
             rt.anchoredPosition = pos;
-            Label(img.transform, key, 15, TextAnchor.MiddleCenter, Ink, Vector2.zero, Vector2.one, new Vector2(0, 4), Vector2.zero, false);
+            _lastKeyText = Label(img.transform, key, 15, TextAnchor.MiddleCenter, Ink, Vector2.zero, Vector2.one, new Vector2(0, 4), Vector2.zero, false);
             return img.gameObject;
         }
 

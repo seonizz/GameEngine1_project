@@ -22,7 +22,7 @@ namespace Majungbul.House
             var kb = Keyboard.current;
             if (kb == null || flow == null) return;
 
-            if (kb.rKey.wasPressedThisFrame)
+            if (kb.rKey.wasPressedThisFrame && flow.RestartKeyAllowed)
             {
                 // R: 이 밤부터 다시. Shift+R: 처음부터(ADR 0011)
                 if (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed) flow.Restart(); else flow.RestartNight();
@@ -37,10 +37,11 @@ namespace Majungbul.House
             }
 
             Dir4? want = null;
-            if (kb.upArrowKey.isPressed || kb.wKey.isPressed) want = Dir4.Up;
-            else if (kb.downArrowKey.isPressed || kb.sKey.isPressed) want = Dir4.Down;
-            else if (kb.leftArrowKey.isPressed || kb.aKey.isPressed) want = Dir4.Left;
-            else if (kb.rightArrowKey.isPressed || kb.dKey.isPressed) want = Dir4.Right;
+            // 아주 짧게 톡 누른 키도 놓치지 않게 "이번 프레임에 눌렸다"도 함께 본다(12/13 실행: 짧은 누름이 돌아서기로 읽히지 않은 경우가 있었다)
+            if (Held(kb.upArrowKey) || Held(kb.wKey)) want = Dir4.Up;
+            else if (Held(kb.downArrowKey) || Held(kb.sKey)) want = Dir4.Down;
+            else if (Held(kb.leftArrowKey) || Held(kb.aKey)) want = Dir4.Left;
+            else if (Held(kb.rightArrowKey) || Held(kb.dKey)) want = Dir4.Right;
 
             if (want.HasValue && !IsMoving)
             {
@@ -48,6 +49,10 @@ namespace Majungbul.House
                 TryStep(want.Value);
             }
         }
+
+        static bool Held(UnityEngine.InputSystem.Controls.KeyControl k) => k.isPressed || k.wasPressedThisFrame;
+
+        protected override bool BlocksCell => false;                  // 망자는 길을 막지 않는다(HouseActor.BlocksCell)
 
         protected override void OnStepped()
         {

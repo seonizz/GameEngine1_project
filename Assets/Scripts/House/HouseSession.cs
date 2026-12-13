@@ -26,6 +26,7 @@ namespace Majungbul.House
         public static readonly HashSet<string> Visited = new HashSet<string>();
         /// <summary>거울 놀람을 이미 보았는가(한 판에 한 번, ADR 0016).</summary>
         public static bool MirrorScared;
+        public static bool MoveHintShown;                 // 첫 조작 안내를 이미 보였는가(프로그램을 켜 둔 동안 한 번)
 
         /// <summary>
         /// 게임(또는 Editor의 Play)이 시작될 때 한 번 비운다. Editor가 Play에 들어갈 때 스크립트 영역을 다시 불러오지 않는 설정이면
@@ -71,6 +72,15 @@ namespace Majungbul.House
             PullBlocked = PlayerPrefs.GetInt(KeyPullBlocked, 0);
             PullOpened = PlayerPrefs.GetInt(KeyPullOpened, 0);
             return true;
+        }
+
+        /// <summary>한 판을 처음 상태로 돌린다(다녀간 방, 거울, 부름 횟수). 본 결말 기록(Seen)과 저장은 건드리지 않는다.</summary>
+        public static void ResetRun()
+        {
+            Visited.Clear();
+            MirrorScared = false;
+            PullBlocked = 0;
+            PullOpened = 0;
         }
 
         public static void Clear()

@@ -483,4 +483,74 @@ namespace Majungbul.Tests
             Assert.AreEqual(Ending.GaveWay, SliceRule.Decide(false, 2, 2, true));     // 창을 열어 준 쪽이 가장 먼저다
         }
     }
+
+    public class PathToTests
+    {
+        // 가운데 벽을 돌아가야 하는 지도(GridMapTests와 같다)
+        const string Map = "#######\n#.....#\n#.#T#.#\n#P...G#\n#######\n";
+
+        [Test]
+        public void 길은_한_칸씩_이어지고_목적지에서_끝난다()
+        {
+            var m = new GridMap(Map, "T");
+            m.TryMarker('P', out var p); m.TryMarker('G', out var g);
+            var path = m.PathTo(p, g);
+            Assert.IsTrue(m.TryPathLength(p, g, out int len));
+            Assert.AreEqual(len, path.Count);
+            Assert.AreEqual(g, path[path.Count - 1]);
+            var prev = p;
+            foreach (var c in path)
+            {
+                Assert.IsTrue(m.IsWalkable(c));
+                Assert.AreEqual(1, System.Math.Abs(c.X - prev.X) + System.Math.Abs(c.Y - prev.Y));
+                prev = c;
+            }
+        }
+
+        [Test]
+        public void 걸음_수를_정하면_앞에서부터_그만큼만_돌려준다()
+        {
+            var m = new GridMap(Map, "T");
+            m.TryMarker('P', out var p); m.TryMarker('G', out var g);
+            var full = m.PathTo(p, g);
+            var cut = m.PathTo(p, g, 2);
+            Assert.AreEqual(2, cut.Count);
+            Assert.AreEqual(full[0], cut[0]);
+            Assert.AreEqual(full[1], cut[1]);
+        }
+
+        [Test]
+        public void 비켜_보기를_켜면_그_칸의_사람은_막지_않는다()
+        {
+            var m = new GridMap(Map, "T");
+            m.TryMarker('P', out var p);
+            var right = new Cell(p.X + 1, p.Y);
+            m.SetBlocked(right, true);
+            Assert.IsFalse(m.IsWalkable(right));
+            m.SetSeeThrough(right);
+            Assert.IsTrue(m.IsWalkable(right));
+            m.ClearSeeThrough();
+            Assert.IsFalse(m.IsWalkable(right));
+        }
+
+        [Test]
+        public void 출발_칸에_사람이_서_있어도_길을_찾는다()
+        {
+            var m = new GridMap(Map, "T");
+            m.TryMarker('P', out var p); m.TryMarker('G', out var g);
+            m.SetBlocked(p, true);                                    // 주인공이 서 있는 칸
+            Assert.IsTrue(m.TryPathLength(p, g, out int len));
+            Assert.AreEqual(len, m.PathTo(p, g).Count);
+        }
+
+        [Test]
+        public void 닿지_않거나_이미_그_자리면_빈_목록이다()
+        {
+            var m = new GridMap(Map, "T");
+            m.TryMarker('P', out var p); m.TryMarker('T', out var t);
+            Assert.AreEqual(0, m.PathTo(p, p).Count);
+            Assert.AreEqual(0, m.PathTo(p, t).Count);                 // 가구 칸에는 닿지 않는다
+            Assert.AreEqual(0, m.PathTo(p, new Cell(-3, 0)).Count);   // 지도 밖
+        }
+    }
 }

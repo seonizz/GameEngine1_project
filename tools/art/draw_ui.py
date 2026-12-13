@@ -49,14 +49,16 @@ def panel(size, margin, fill_a, shadow, tick, line_a=0.20):
     d = ImageDraw.Draw(im)
     if fill_a > 0:
         d.rectangle([x0, y0, x1, y1], fill=rgba(INK, fill_a))
-    d.rectangle([x0, y0, x1, y1], outline=rgba(BONE, line_a))   # 옅은 바깥 선
-    brackets(d, x0, y0, x1, y1, tick, rgba(BONE, 0.9), inset=3)  # 안쪽 모서리 꺾쇠
-    d.rectangle([x0 + 3, y0 + 3, x0 + 4, y0 + 4], fill=rgba(RED, 1))   # 왼쪽 위 꺾쇠 끝의 빨간 점 하나
+    # 12/13(ADR 0028): 바깥 선 + 꺾쇠 + 빨간 점이 겹쳐 어수선했다. 선을 쓰면 꺾쇠를 빼고, 선이 없으면 옅은 꺾쇠만 둔다. 빨간 점은 없앤다
+    if line_a > 0:
+        d.rectangle([x0, y0, x1, y1], outline=rgba(BONE, line_a))
+    else:
+        brackets(d, x0, y0, x1, y1, tick, rgba(BONE, 0.5), inset=3)
     return im
 
 
 # 창(대사·메뉴·도움말): 128, 둘레 16은 그림자. 9조각 48
-save(panel(128, 16, 0.92, True, 10), "window")
+save(panel(128, 16, 0.94, True, 10, line_a=0), "window")
 # 미니맵 틀: 면 없이 선과 꺾쇠만. 9조각 20
 save(panel(64, 4, 0.0, False, 7, line_a=0.25), "frame")
 
@@ -67,9 +69,7 @@ for x in range(W):
     edge = min(x, W - 1 - x)
     k = min(1.0, edge / 70.0)                                   # 양 끝 70픽셀에 걸쳐 흐려진다(직선으로)
     for y in range(H):
-        a, c = 0.82 * k, INK
-        if y in (0, H - 1):
-            a, c = 0.30 * k, BONE
+        a, c = 0.82 * k, INK                                    # 12/13(ADR 0029): 위아래 1픽셀 선을 뺐다(글마다 선이 둘씩 붙어 어수선했다)
         px[x, y] = rgba(c, a)
 save(im, "banner")
 
@@ -88,12 +88,16 @@ im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); px = im.load()
 for x in range(W):
     k = 1.0 if x < W - 140 else max(0.0, (W - 1 - x) / 140.0)
     for y in range(H):
-        px[x, y] = rgba(RED, 0.30 * k) if x >= 3 else rgba(RED, 1)
+        px[x, y] = rgba(BONE, 0.07 * k) if x >= 2 else rgba(RED, 1)   # 12/13: 붉은 면을 뺐다(왼쪽 기둥과 커서만 붉다)
 save(im, "select")
 
-# 게이지 틀: 1픽셀 뼈색 선, 어두운 속. 9조각 9
+# 게이지 틀(12/13 다시 그림): 사방을 두른 밝은 테두리가 채움보다 눈에 띄어 "기본 도형"처럼 보였다.
+# 높이 6의 어두운 속, 아래 밑줄 하나, 양 끝의 눈금으로 바꾼다. 크기(32x18)와 9조각 9는 그대로다
 im = Image.new("RGBA", (32, 18), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-d.rectangle([0, 0, 31, 17], fill=rgba(INK, 0.7), outline=rgba(BONE, 0.55))
+d.rectangle([1, 6, 30, 11], fill=rgba(INK, 0.6))
+d.line([(0, 12), (31, 12)], fill=rgba(BONE, 0.35))
+d.line([(0, 4), (0, 12)], fill=rgba(BONE, 0.6))
+d.line([(31, 4), (31, 12)], fill=rgba(BONE, 0.6))
 save(im, "gauge_frame")
 # 게이지 채움: 불씨 빨강, 맨 윗줄만 밝게(평평하되 덩어리로 보이게). 9조각 5
 im = Image.new("RGBA", (16, 10), rgba(RED, 1)); d = ImageDraw.Draw(im)
@@ -137,7 +141,7 @@ for x in range(W):
     px[x, 4] = rgba(BONE, 0.45 * min(1.0, k * 2.2))
 for x in range(W // 2 - 1, W // 2 + 2):
     for y in range(3, 6):
-        px[x, y] = rgba(RED, 1)
+        px[x, y] = rgba(BONE, 0.7)                                # 12/13: 가운데 점을 빨강에서 뼈색으로
 save(im, "divider")
 
 # 왼쪽 그늘(타이틀·결말 글자 뒤): 왼쪽이 진하고 오른쪽으로 사라진다
