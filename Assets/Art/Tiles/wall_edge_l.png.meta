@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 2b442c3bfc7688f458285f293f562239
+guid: 626f125fdedb7fd4b9f817476f66d4b0
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -7386512556352712298
-    second: scare_reach_0
+      213: 6801857108539601631
+    second: wall_edge_l_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -37,7 +37,7 @@ TextureImporter:
   maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
-    filterMode: 1
+    filterMode: 0
     aniso: 1
     mipBias: 0
     wrapU: 1
@@ -49,9 +49,9 @@ TextureImporter:
   spriteMode: 1
   spriteExtrude: 1
   spriteMeshType: 1
-  alignment: 0
+  alignment: 7
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 100
+  spritePixelsToUnits: 32
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -115,13 +115,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: scare_reach_0
+      name: wall_edge_l_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 960
-        height: 540
+        width: 32
+        height: 32
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -130,8 +130,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 69152a527f5dd7990800000000000000
-      internalID: -7386512556352712298
+      spriteID: fd2f77f900d056e50800000000000000
+      internalID: 6801857108539601631
       vertices: []
       indices: 
       edges: []
@@ -150,7 +150,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      scare_reach_0: -7386512556352712298
+      wall_edge_l_0: 6801857108539601631
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

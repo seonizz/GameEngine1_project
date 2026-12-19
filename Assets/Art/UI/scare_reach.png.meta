@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 9d57496d1a38a7943aff13e82f59ed4e
+guid: 00341c0117737384495e233401b707df
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -1814971309091229738
-    second: cg_window_0
+      213: -7386512556352712298
+    second: scare_reach_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -37,7 +37,7 @@ TextureImporter:
   maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
-    filterMode: 1
+    filterMode: 0
     aniso: 1
     mipBias: 0
     wrapU: 1
@@ -115,13 +115,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: cg_window_0
+      name: scare_reach_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 960
-        height: 540
+        width: 1280
+        height: 720
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -130,8 +130,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 6df6714e53defc6e0800000000000000
-      internalID: -1814971309091229738
+      spriteID: 69152a527f5dd7990800000000000000
+      internalID: -7386512556352712298
       vertices: []
       indices: 
       edges: []
@@ -150,7 +150,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      cg_window_0: -1814971309091229738
+      scare_reach_0: -7386512556352712298
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

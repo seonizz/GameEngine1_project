@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 83b073286aff518469f2448e20d05d92
+guid: d2a3dcd7af0b124418eb4df43b14dcc5
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -1587986913268517057
-    second: scare_face_0
+      213: 4239991579504610867
+    second: floor_sill_h_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -37,7 +37,7 @@ TextureImporter:
   maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
-    filterMode: 1
+    filterMode: 0
     aniso: 1
     mipBias: 0
     wrapU: 1
@@ -49,9 +49,9 @@ TextureImporter:
   spriteMode: 1
   spriteExtrude: 1
   spriteMeshType: 1
-  alignment: 0
+  alignment: 7
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 100
+  spritePixelsToUnits: 32
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -115,13 +115,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: scare_face_0
+      name: floor_sill_h_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 960
-        height: 540
+        width: 32
+        height: 32
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -130,8 +130,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: f3739aed05656f9e0800000000000000
-      internalID: -1587986913268517057
+      spriteID: 33e050b80e977da30800000000000000
+      internalID: 4239991579504610867
       vertices: []
       indices: 
       edges: []
@@ -150,7 +150,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      scare_face_0: -1587986913268517057
+      floor_sill_h_0: 4239991579504610867
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

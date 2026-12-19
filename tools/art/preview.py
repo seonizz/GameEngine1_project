@@ -21,7 +21,7 @@ def art(d, n):
     return _cache[p]
 def floor(x, r, outside):
     if outside: return 'grass'
-    if r in (15, 16): return 'floor_wood'
+    if r in (15, 16): return 'floor_corridor' if art('Tiles', 'floor_corridor') else 'floor_wood'
     if r >= 18 and 32 <= x <= 36: return 'floor_entrance'
     if r <= 13 and 16 <= x <= 20: return 'floor_tile'
     if r >= 18 and x >= 38: return 'floor_tile'
@@ -29,6 +29,8 @@ def floor(x, r, outside):
     if r <= 13 and 22 <= x <= 30: return 'floor_wood'
     return 'floor_tatami'
 inhouse = lambda x, r: 6 <= x <= 41 and 6 <= r <= 25
+AREAS = [(7, 7, 14, 13), (16, 7, 20, 13), (22, 7, 30, 13), (32, 7, 40, 13), (7, 15, 40, 16), (7, 18, 16, 24), (18, 18, 30, 24), (32, 18, 36, 24), (38, 18, 40, 24)]   # Core/Rooms.cs와 같다
+room = lambda x, r: next((i for i, (x0, r0, x1, r1) in enumerate(AREAS) if x0 <= x <= x1 and r0 <= r <= r1), None)
 im = Image.new('RGBA', (W * 32, H * 32), (10, 10, 10, 255))
 def put(sp, x, r):                      # 칸 (x, r)의 아래 가운데에 맞춘다. 넓으면 오른쪽으로, 높으면 위로
     if sp is None: return
@@ -39,9 +41,19 @@ for r in range(H):
     for x in range(W):
         ch = rows[r][x]; border = x in (0, W - 1) or r in (0, H - 1)
         if ch == '#':
-            if not border: put(art('Tiles', 'wall_front' if rows[r + 1][x] != '#' else 'wall_top'), x, r)
+            if not border:
+                put(art('Tiles', 'wall_front' if rows[r + 1][x] != '#' else 'wall_top'), x, r)
+                wl = lambda xx, rr: not (0 <= xx < W and 0 <= rr < H) or rows[rr][xx] in '#wDE'
+                if not wl(x - 1, r): put(art('Tiles', 'wall_edge_l'), x, r)
+                if not wl(x + 1, r): put(art('Tiles', 'wall_edge_r'), x, r)
+                if not wl(x, r - 1): put(art('Tiles', 'wall_edge_t'), x, r)
         elif ch == 'S': im.paste((44, 33, 26, 255), (x * 32, r * 32, x * 32 + 32, r * 32 + 32))
-        else: put(art('Tiles', floor(x, r, not inhouse(x, r))), x, r)
+        else:
+            kind = floor(x, r, not inhouse(x, r))
+            if inhouse(x, r) and ch != 'w' and room(x, r) is None and ch != ',':
+                kind = 'floor_sill_v' if rows[r - 1][x] == '#' and rows[r + 1][x] == '#' else 'floor_sill_h'
+            put(art('Tiles', kind), x, r)
+            if not border and rows[r - 1][x] == '#': put(art('Tiles', 'floor_shade'), x, r)
         if ch == 'w':
             side = rows[r - 1][x] == '#' and rows[r + 1][x] == '#'
             objs.append((r, 0, art('Props', 'window_side' if side else 'window'), x))

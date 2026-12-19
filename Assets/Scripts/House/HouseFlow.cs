@@ -118,8 +118,9 @@ namespace Majungbul.House
         [SerializeField] bool musicDuringChase = false;      // 쫓기는 동안 음악을 틀지. 끄면 심장 소리만 남는다
 
         [Header("공포 연출 (ADR 0016). 규칙은 바꾸지 않는다")]
-        [SerializeField] float phantomStepsMinGap = 28f;     // 15일·정전: 내 것이 아닌 발소리가 들리는 간격(최소, 초)
-        [SerializeField] float phantomStepsMaxGap = 50f;
+        [SerializeField] float phantomStepsMinGap = 20f;     // 15일·정전: 내 것이 아닌 발소리가 들리는 간격(최소, 초)
+        [SerializeField] float phantomStepsMaxGap = 38f;
+        [SerializeField] float phantomStepsVolume = 0.32f;   // 그 발소리의 크기(ADR 0030: 0.5 → 0.32, 들릴 듯 말 듯)
         [SerializeField] float childStareGap = 26f;           // 15일: 아이가 보이지 않을 나를 똑바로 쳐다보는 간격(초)
         [SerializeField] int childStareRange = 6;             // 내가 이 칸 수 안에 있을 때만
         [SerializeField] float watcherStepVolume = 0.9f;      // 사흘째 그것의 발소리(가까울수록 크다)
@@ -127,7 +128,9 @@ namespace Majungbul.House
         [Header("배경 음악 (docs/audio-plan.md 5절)")]
         [SerializeField] float musicVolume = 0.35f;
         [SerializeField] float musicFade = 1.5f;             // 곡을 바꿀 때 줄이고 키우는 시간(초)
-        [SerializeField] bool musicDuringBlackout = false;   // 정전 중에도 음악을 틀지(audio-plan 3절, 결정 대기)
+        [SerializeField] bool musicDuringBlackout = true;    // 정전 중에도 음악을 튼다(ADR 0030: 긴장 곡 bgm_tension)
+        [SerializeField] string houseMusicId = "bgm_unease";  // 집 안(알리기) 곡. 파일이 없으면 bgm_game(ADR 0030)
+        [SerializeField] string blackoutMusicId = "bgm_tension"; // 정전 곡. 파일이 없으면 bgm_game(ADR 0030)
 
         [Header("연출 비교 (수업 12주차): 소리 물건을 건드린 순간")]
         [SerializeField] NoiseFeedback noiseFeedback = NoiseFeedback.RingBurst;   // None = 연출 없음. A안 RingBurst, B안 FlyToChild. 제작자가 고르기 전의 임시 기본값은 A안
@@ -137,7 +140,7 @@ namespace Majungbul.House
 
         [Header("8월 15일 (ADR 0009)")]
         [SerializeField] string[] day15Changed = { "futon", "cushion", "sink", "desk", "shoes" };   // 어제와 달라진 것(소품 id)
-        [SerializeField] float blackoutDim = 0.3f;           // 정전 때 장면 어둡기(0~1). ADR 0020에서 0.6 → 0.3
+        [SerializeField] float blackoutDim = 0.46f;          // 정전 때 장면 어둡기(0~1). ADR 0020에서 0.6 → 0.3, ADR 0030에서 0.4 → 0.46
         [SerializeField] float blackoutChildWait = 0f;       // 정전 중 아이가 소리 난 곳에 머물다 자리로 돌아가기까지(초). 0이면 돌아가지 않고 그 자리에 서 있다(ADR 0020)
 
         [Header("3~5분 한 판 (ADR 0023): 알리기 → 정전 → 결말. 끄면 네 밤짜리 긴 판")]
@@ -170,9 +173,36 @@ namespace Majungbul.House
 
         [Header("길 안내와 들림 표시 (ADR 0020)")]
         [SerializeField] bool blackoutGuide = true;          // 정전 때 지금 울릴 물건을 빛으로 가리킨다
-        [SerializeField] bool guideTrail = true;             // 정전 때 지금 울릴 물건까지 걸어갈 길을 바닥에 점으로 찍는다(ADR 0026). 끄면 빛과 화살표만
+        [SerializeField] bool guideTrail = false;            // 정전 때 지금 울릴 물건까지 걸어갈 길을 바닥에 점으로 찍는다(ADR 0026). 12/14 제작자 판단으로 끔: 빛·화살표·지도만 남는다
         [SerializeField] int guideTrailSteps = 14;           // 점을 찍는 걸음 수(가까운 쪽부터)
         [SerializeField] float guideRefresh = 0.25f;         // 길 안내를 다시 계산하는 간격(초)
+        [SerializeField] bool blackoutFaceScare = false;     // 정전 순간 얼굴 그림을 번쩍 띄울지. ADR 0030: 조사 직후라 뜬금없어 끔(뒤에 선 그것만 보인다)
+        [SerializeField] bool pullStartScare = false;        // 그것이 창에서 아이를 부를 때마다 놀람을 줄지. ADR 0030: 노크 소리와 창 깜빡임만 남김
+        [SerializeField] bool windowScare = true;            // 갑툭튀는 이것 하나(12/14 17:09 제작자): 아이가 창에 두 번째로 닿은 순간, 조용함 뒤에 창밖의 그것 그림(도트풍)이 번쩍 뜬다
+        [SerializeField] float blackoutCgAlpha = 0.45f;      // 정전 직후 글 뒤로 떠오르는 같은 그림의 진하기. 놀람 때 처음 또렷이 보이게 흐리게 둔다(전에는 0.85)
+        [SerializeField] bool peakScares = false;            // 가장 무서운 세 순간에 그림을 번쩍 띄울지. ADR 0030: 끔(은은한 공포. 그 순간에는 소리가 끊기기만 한다)
+        [SerializeField] float scareHush = 0.6f;             // peakScares를 켰을 때 놀람 직전에 조용히 두는 시간(초)
+        [Header("은은한 공포(ADR 0030, 규칙과 무관)")]
+        [SerializeField] bool glimpses = true;               // 알리기 동안 가끔 창밖에 그것이 소리 없이 서 있다가, 다가가면 사라진다
+        [SerializeField] float glimpseMinGap = 22f;          // 다음에 서 있기까지의 간격(초)
+        [SerializeField] float glimpseMaxGap = 40f;
+        [SerializeField] float glimpseFirstDelay = 25f;      // 첫 번째는 이만큼 지난 뒤에
+        [SerializeField] int glimpseMinCells = 5;            // 주인공에게서 이 칸 이상 떨어진 창에만 선다
+        [SerializeField] int glimpseMaxCells = 11;           // 이 칸 이하(화면 안이나 바로 바깥)
+        [SerializeField] int glimpseVanishCells = 4;         // 주인공이 이 칸 안으로 오면 사라진다
+        [SerializeField] float glimpseSeconds = 7f;          // 다가가지 않아도 이만큼 지나면 사라진다
+        [SerializeField] float glimpseAlpha = 0.6f;          // 얼마나 또렷한지(1 = 다 보임)
+        [SerializeField] bool lightDips = true;              // 알리기 동안 내가 있는 방의 전등이 가끔 한순간 흐려진다
+        [SerializeField] float lightDipMinGap = 18f;
+        [SerializeField] float lightDipMaxGap = 34f;
+        [SerializeField] float fireGloom = 1f;               // 마중불이 줄수록 화면이 어두워지는 정도(0 = 끔). 가장자리 어둠과 주인공 둘레 빛에 쓴다
+        [SerializeField] float fireGloomLight = 0.3f;        // 불이 다 탔을 때 주인공 둘레 빛이 줄어드는 비율
+        [SerializeField] float hushSeconds = 6f;             // 아이가 창에 두 번째로 닿은 뒤·결말 직전에 음악이 끊겨 있는 시간(초). 심장 소리만 남는다
+        [SerializeField] bool blackoutTension = true;        // ADR 0030: 정전 중에도 아이가 창에 가까울수록 심장 소리·가장자리 어둠
+        [SerializeField] int pullDangerNear = 2;             // 아이가 창까지 이 걸음 이하면 긴장 최대
+        [SerializeField] int pullDangerFar = 14;             // 이 걸음 이상이면 창 때문의 긴장 없음
+        [SerializeField] float pullDangerPerTouch = 0.15f;   // 아이가 창에 닿은 횟수마다 더하는 긴장
+        [SerializeField] float fireDangerFrom = 0.3f;        // 남은 불이 이 비율 아래로 떨어지면 긴장이 오른다
         [SerializeField] float scareSeconds = 0.28f;         // 놀람 그림이 화면에 떠 있는 시간(초). 짧을수록 "본 것 같다"에 가깝다(ADR 0021)
         [SerializeField] bool eventPictures = true;          // 창밖의 형체 그림을 천천히 띄우는 컷인을 쓴다
         [SerializeField] float alertSeconds = 1.4f;          // 아이 머리 위 "!"가 떠 있는 시간(초)
@@ -210,6 +240,10 @@ namespace Majungbul.House
         FireClock _clock;
         HoldTimer _hold;
         float _dangerCheck, _danger, _beatTimer;
+        float _glimpseTimer = -1f, _dipTimer = 20f, _hush;
+        Coroutine _glimpse;
+        HouseFlicker _playerLight;
+        HouseProp _pullTarget;                                      // 지금 그것이 아이를 부르는 창(정전 긴장 계산용)
         int _kicked;
         float _pullTimer;
         bool _pullActive;
@@ -260,7 +294,11 @@ namespace Majungbul.House
             _hold = new HoldTimer(photoHoldSeconds);
             _seatRoom = RoomOf(_seat);
             if (cam != null) _camera = cam.GetComponent<Camera>();
-            ui.SetCompactMenus(shortSlice);                              // 한 판짜리: 이어서·저장·처음부터를 메뉴에서 뺀다(ADR 0025)
+            ui.SetCompactMenus(shortSlice);
+            // 도움말에 미니맵 색의 뜻을 적는다(12/13 제작자 요청). 색은 미니맵이 쓰는 값 그대로
+            ui.SetMinimapLegend(
+                new[] { MiniPlayer, MiniChild, MiniGoal, MiniFinal, MiniDoor, MiniWindow, MiniFurniture, MiniWall },
+                new[] { "나", "아이", "지금 갈 곳 (깜빡임)", shortSlice ? "차단기 (정전 때)" : "마지막 목적지", "문", "창", "가구", "벽" });                              // 한 판짜리: 이어서·저장·처음부터를 메뉴에서 뺀다(ADR 0025)
             ui.SetHelp(HelpRules);
             ui.SetSounds(sfx, Clip("ui_move", HouseAudio.Tick), Clip("ui_confirm", HouseAudio.Tick), HouseAudio.Tick);
             StartCoroutine(Boot());
@@ -350,6 +388,18 @@ namespace Majungbul.House
             ui.ScareFace(scareSeconds * 1.6f, art);
         }
 
+        /// <summary>
+        /// 가장 무서운 순간의 놀람(ADR 0030. 한 판짜리에서는 창 두 번째 순간 하나만 쓴다: windowScare. 나머지 둘은 peakScares로 켠다): 음악을 끊고 scareHush초 조용히 둔 뒤 그림 한 장을 번쩍 띄운다.
+        /// 음악은 UpdateMusic이 다시 키운다.
+        /// </summary>
+        IEnumerator PeakScare(int art)
+        {
+            if (music != null) music.volume = 0f;
+            yield return new WaitForSeconds(scareHush);
+            ScareArt(art);
+            yield return new WaitForSeconds(scareSeconds * 1.6f + 0.4f);
+        }
+
         /// <summary>그것을 주인공 바로 뒤 칸에 잠깐 세운다(정전 순간). 끝나면 원래 있던 곳(창밖)으로 돌려놓는다.</summary>
         void ShowWatcherBehindPlayer(bool on)
         {
@@ -376,7 +426,7 @@ namespace Majungbul.House
         void UpdateUnease()
         {
             if (!PlayerCanAct) return;
-            if (Phase == HousePhase.Day15 || Phase == HousePhase.Blackout)
+            if (Phase == HousePhase.Day15 || Phase == HousePhase.Blackout || (shortSlice && Phase == HousePhase.Day1))
             {
                 _phantomTimer -= Time.deltaTime;
                 if (_phantomTimer <= 0f)
@@ -385,6 +435,7 @@ namespace Majungbul.House
                     StartCoroutine(PhantomSteps());
                 }
             }
+            if (shortSlice && Phase == HousePhase.Day1) { UpdateGlimpse(); UpdateLightDip(); }
             if (Phase == HousePhase.Day15 && child.State == HouseChild.ChildState.Idle
                 && Cell.Manhattan(child.Cell, player.Cell) <= childStareRange)
             {
@@ -398,13 +449,91 @@ namespace Majungbul.House
             }
         }
 
+        /// <summary>
+        /// 창밖의 그것(ADR 0030): 알리기 동안 가끔, 주인공에게서 조금 떨어진 창 바깥에 그것이 소리 없이 서서 아이를 본다.
+        /// 소리도 번쩍임도 없다. 주인공이 다가가거나 몇 초가 지나면 스르르 사라진다. 아이가 쉬고 있으면 먼저 그 창을 돌아본다.
+        /// </summary>
+        void UpdateGlimpse()
+        {
+            if (!glimpses || _glimpse != null) return;
+            if (_glimpseTimer < 0f) _glimpseTimer = glimpseFirstDelay;
+            _glimpseTimer -= Time.deltaTime;
+            if (_glimpseTimer > 0f) return;
+            _glimpseTimer = UnityEngine.Random.Range(glimpseMinGap, glimpseMaxGap);
+            if (watcher.gameObject.activeSelf) return;
+            HouseProp pick = null;
+            int n = 0;
+            foreach (var p in props)
+            {
+                if (p == null || p.Kind != HousePropKind.Window) continue;
+                int d = Cell.Manhattan(p.Cell, player.Cell);
+                if (d < glimpseMinCells || d > glimpseMaxCells) continue;
+                if (UnityEngine.Random.Range(0, ++n) == 0) pick = p;    // 조건에 맞는 창 가운데 고르게 하나
+            }
+            if (pick != null) _glimpse = StartCoroutine(Glimpse(pick));
+        }
+
+        IEnumerator Glimpse(HouseProp window)
+        {
+            watcher.gameObject.SetActive(true);
+            watcher.Bind(_map, OutsideOf(window.Cell), Dir4.Up);
+            watcher.TrackActor(child);
+            SetAlpha(watcher, 0f, 1f);
+            if (child.State == HouseChild.ChildState.Idle) child.LookAtCell(window.Cell);   // 아이가 먼저 알아챈다
+            float shown = 0f, age = 0f;
+            while (Phase == HousePhase.Day1 && age < glimpseSeconds && Cell.Manhattan(player.Cell, window.Cell) > glimpseVanishCells)
+            {
+                age += Time.deltaTime;
+                shown = Mathf.MoveTowards(shown, glimpseAlpha, Time.deltaTime * 0.6f);
+                SetAlpha(watcher, shown, 1f);
+                yield return null;
+            }
+            while (shown > 0f && Phase == HousePhase.Day1)
+            {
+                shown = Mathf.MoveTowards(shown, 0f, Time.deltaTime * 1.6f);
+                SetAlpha(watcher, shown, 1f);
+                yield return null;
+            }
+            _glimpse = null;
+            if (Phase == HousePhase.Day1) HideWatcher();                // 다른 단계로 넘어갔으면 그 단계가 그것을 다시 놓는다
+        }
+
+        void StopGlimpse()
+        {
+            if (_glimpse == null) return;
+            StopCoroutine(_glimpse);
+            _glimpse = null;
+            HideWatcher();
+        }
+
+        /// <summary>내가 있는 방의 전등이 가끔 한순간 흐려진다(ADR 0030). 소리는 없다.</summary>
+        void UpdateLightDip()
+        {
+            if (!lightDips || roomLights == null) return;
+            _dipTimer -= Time.deltaTime;
+            if (_dipTimer > 0f) return;
+            _dipTimer = UnityEngine.Random.Range(lightDipMinGap, lightDipMaxGap);
+            string here = RoomOf(player.Cell);
+            for (int i = 0; i < roomLights.Count; i++)
+                if (roomLights.NameOf(i) == here) roomLights.Dip(i);
+        }
+
+        /// <summary>마중불이 줄어든 만큼 화면이 어두워진다(ADR 0030): 가장자리 어둠이 짙어지고 주인공 둘레 빛이 약해진다.</summary>
+        void UpdateGloom()
+        {
+            float g = SliceClockOn ? Mathf.Clamp01(1f - _clock.Fraction) * fireGloom : 0f;
+            if (post != null) post.SetGloom(g);
+            if (_playerLight == null && player != null) _playerLight = player.GetComponent<HouseFlicker>();
+            if (_playerLight != null) _playerLight.Level = 1f - fireGloomLight * Mathf.Clamp01(g);
+        }
+
         IEnumerator PhantomSteps()
         {
             Cell d = Dir4Util.Delta(player.Facing);
             Vector3 back = player.transform.position - new Vector3(d.X, d.Y, 0f) * 2.5f;
             for (int i = 0; i < 4; i++)
             {
-                AudioSource.PlayClipAtPoint(Clip("step", HouseAudio.Step), back, 0.5f - 0.08f * i);   // 점점 멀어진다
+                AudioSource.PlayClipAtPoint(Clip("step", HouseAudio.Step), back, phantomStepsVolume * (1f - 0.16f * i));   // 점점 멀어진다
                 yield return new WaitForSeconds(0.42f);
             }
         }
@@ -463,6 +592,7 @@ namespace Majungbul.House
         /// <summary>첫날 독백 뒤 조작을 넘겨준다. 한 판짜리(ADR 0023)에서는 여기서 마중불의 시계가 돌기 시작한다.</summary>
         IEnumerator EnterDay1()
         {
+            _queuedNoise = null; _day1Going = null;
             Phase = HousePhase.Cutscene;                                // 독백을 E로 넘겨도 오프닝 건너뛰기로 읽히지 않게(12/7: 머리 위 "!"가 안 보이던 원인)
             _skip = false;
             if (shortSlice) ui.ShowMinimap(false);                      // 독백 중에도 지도는 숨긴다(정전 때 꺼낸다. 12/13 실행에서 독백 동안 보였다)
@@ -480,7 +610,7 @@ namespace Majungbul.House
                 if (!HouseSession.MoveHintShown)                        // 조작은 처음 필요한 순간에 한 번만 알린다
                 {
                     HouseSession.MoveHintShown = true;
-                    ui.ShowKeyHint(7f, "방향키", "이동", "Shift", "달리기");   // 키 안내는 오른쪽 아래에(ADR 0030)
+                    ui.ShowKeyHint(7f, "방향키", "이동", "Shift", "달리기");   // 키 안내는 오른쪽 아래에(ADR 0029 6행)
                 }
             }
         }
@@ -512,8 +642,12 @@ namespace Majungbul.House
             _pullActive = false;
             ui.SetGoal("");
             child.StopWalk();
+            SetDangerOff();
             SetFire(false);
             Jolt(shakeOpen, 0.5f, true);
+            _hush = hushSeconds;                                        // 불이 꺼졌다: 음악도 끊긴다(ADR 0030)
+            yield return new WaitForSeconds(1.2f);                      // 어둠 속에 잠깐 그대로 둔다
+            if (peakScares) yield return PeakScare(0);
             yield return SayAndWait(sliceFireOutLine);
             yield return PlayEnding(SliceRule.Decide(false, HouseSession.PullOpened, sliceFailPulls, true));
         }
@@ -923,6 +1057,7 @@ namespace Majungbul.House
         IEnumerator Blackout()
         {
             Phase = HousePhase.Cutscene;
+            StopGlimpse();
             while (ui.Busy) yield return null;                          // 마지막 조사 문장을 다 읽은 뒤
             ui.SetGoal("");
             yield return new WaitForSeconds(1.2f);
@@ -931,7 +1066,7 @@ namespace Majungbul.House
                 ui.SetDim(blackoutDim); yield return new WaitForSeconds(0.08f + 0.05f * i);
                 if (i == 2) ShowWatcherBehindPlayer(true);              // 마지막으로 불이 들어온 순간, 바로 뒤에 그것이 서 있다
                 ui.SetDim(0f); yield return new WaitForSeconds(0.12f);
-                if (i == 2) { Scare(true); yield return new WaitForSeconds(0.18f); ShowWatcherBehindPlayer(false); }   // 얼굴 그림이 한순간 화면을 덮는다
+                if (i == 2) { if (blackoutFaceScare) Scare(true); yield return new WaitForSeconds(blackoutFaceScare ? 0.18f : 0.32f); ShowWatcherBehindPlayer(false); }   // 뒤에 선 그것이 불이 나가며 사라진다(ADR 0030: 얼굴 번쩍은 끔)
             }
             Play(Clip("breaker", HouseAudio.Static));
             Jolt(shakeOpen, 0.4f, true);
@@ -942,7 +1077,7 @@ namespace Majungbul.House
             child.SetScripted(false);
             yield return new WaitForSeconds(0.8f);
             ShowWatcherAtWindowNear(child.Cell);
-            if (eventPictures) ui.ShowCg(1, 2.2f, -1f, 0f, 0.85f);      // 글을 읽는 동안 창밖의 형체가 뒤에 천천히 떠오른다
+            if (eventPictures) ui.ShowCg(1, 2.2f, -1f, 0f, blackoutCgAlpha);   // 글을 읽는 동안 창밖의 형체가 뒤에 천천히, 흐리게 떠오른다
             yield return SayLinesAndWait(monoBlackout);
             ui.HideCg(1.0f);
             _budget.Reset();                                            // 15일에 살펴본 물건도 정전 때는 다시 쓸 수 있다
@@ -961,6 +1096,8 @@ namespace Majungbul.House
         // ───────────────────────── 정전 길 안내 (ADR 0020) ─────────────────────────
 
         readonly List<Vector3> _trailPoints = new List<Vector3>();
+        HouseProp _day1Going;                                           // 첫날: 아이가 지금 걸어가는 물건
+        HouseProp _queuedNoise;                                         // 첫날: 아이가 걸어가는 동안 울린 다음 물건(도착하면 이어서 간다)
         readonly List<Cell> _guideCells = new List<Cell>();
         readonly List<HouseProp> _guideProps = new List<HouseProp>();
         HouseProp _guide, _childGoingTo;                 // 지금 가리키는 물건 / 아이가 내 소리를 듣고 걸어가고 있는 물건
@@ -1071,13 +1208,15 @@ namespace Majungbul.House
             target.Flash(1.4f);
             _childGoingTo = null;                                       // 이제 아이는 내 소리가 아니라 창으로 간다
             RefreshGuide();
-            Scare(false);                                               // 창 너머로 그것이 번쩍 보인다
+            if (pullStartScare) Scare(false);                           // 창 너머로 그것이 번쩍 보인다(ADR 0030: 기본 끔)
+            _pullTarget = target;
         }
 
         IEnumerator PullReached(HouseProp target)
         {
             if (!_pullActive || Phase != HousePhase.Blackout) yield break;
             _pullActive = false;
+            _pullTarget = null;
             child.SetScripted(true);
             Play(Clip("door", HouseAudio.Wind));
             Jolt(shakeOpen, 0.4f, true);
@@ -1089,6 +1228,11 @@ namespace Majungbul.House
             {
                 yield return SliceLost();                               // 한 판짜리: 아이가 창을 열어 준다
                 yield break;
+            }
+            if (shortSlice && HouseSession.PullOpened == sliceFailPulls - 1)
+            {
+                _hush = hushSeconds;                                    // 한 번만 더 닿으면 끝: 음악이 끊기고 심장 소리만 남는다(ADR 0030)
+                if (windowScare || peakScares) yield return PeakScare(1);
             }
             if (shortSlice) ui.SetWindowCount(HouseSession.PullOpened, sliceFailPulls);
             if (shortSlice) ui.ShowNotice($"아이가 창에 닿았다  {HouseSession.PullOpened}/{sliceFailPulls}", false, noticeSeconds + 1f);   // 실패까지 남은 횟수가 읽히게(ADR 0025)
@@ -1153,6 +1297,8 @@ namespace Majungbul.House
         {
             Phase = HousePhase.Cutscene;
             _pullActive = false;
+            _pullTarget = null;
+            SetDangerOff();
             ui.SetGoal("");
             child.SetScripted(true);
             yield return new WaitForSeconds(0.6f);
@@ -1183,6 +1329,9 @@ namespace Majungbul.House
             Phase = HousePhase.Cutscene;
             _pullActive = false;
             ui.SetGoal("");
+            SetDangerOff();
+            _hush = hushSeconds;                                        // 창이 열린다: 음악이 끊긴 채로 글을 읽는다(ADR 0030)
+            if (peakScares) yield return PeakScare(2);
             if (eventPictures) ui.ShowCg(1, 1.6f, -1f, 0f, 0.85f);
             yield return SayLinesAndWait(monoSliceLost);
             ui.HideCg(0.8f);
@@ -1303,6 +1452,7 @@ namespace Majungbul.House
                 bool chasing = Phase == HousePhase.Day3 && watcher.gameObject.activeSelf;
                 _danger = chasing && _map.TryPathLength(watcher.Cell, player.Cell, out int steps)
                     ? Danger.Level(steps, dangerNear, dangerFar) : 0f;
+                if (Phase == HousePhase.Blackout && blackoutTension) _danger = BlackoutTension();
             }
             ui.SetDanger(_danger * dangerDimMax);
             if (post != null) post.SetDanger(_danger);
@@ -1316,6 +1466,20 @@ namespace Majungbul.House
             if (_beatTimer > 0f) return;
             _beatTimer = Danger.BeatInterval(_danger, beatSlow, beatFast);
             if (sfx != null) sfx.PlayOneShot(Clip("heartbeat", HouseAudio.Heartbeat), heartbeatVolume * Mathf.Lerp(0.45f, 1f, _danger));
+        }
+
+        /// <summary>
+        /// 정전 중의 긴장(ADR 0030, 표현만): 그것이 부르는 동안 아이가 창에 가까울수록, 아이가 창에 닿은 횟수가 많을수록,
+        /// 남은 불이 적을수록 높다. 판정은 바꾸지 않는다(심장 소리·가장자리 어둠·화면 어둡기에만 쓴다).
+        /// </summary>
+        float BlackoutTension()
+        {
+            float pull = 0f;
+            if (_pullActive && _pullTarget != null && _map.TryNearestNeighbor(_pullTarget.Cell, child.Cell, out _, out int len))
+                pull = Danger.Level(len, pullDangerNear, pullDangerFar);
+            float touched = shortSlice ? HouseSession.PullOpened * pullDangerPerTouch : 0f;
+            float fire = SliceClockOn && fireDangerFrom > 0f ? Mathf.Clamp01((fireDangerFrom - _clock.Fraction) / fireDangerFrom) * 0.6f : 0f;
+            return Mathf.Clamp01(Mathf.Max(pull + touched * (pull > 0f ? 1f : 0.5f), fire));
         }
 
         void SetDangerOff()
@@ -1489,6 +1653,7 @@ namespace Majungbul.House
             UpdateRoomLights();
             UpdateGoalArrow();
             UpdateUnease();
+            UpdateGloom();
             ui.SetChapter(Phase == HousePhase.Prologue ? "" : ChapterNames[Mathf.Clamp(_stage, 1, 4)]);
             if (SliceClockOn) ui.SetFireBar(_clock.Fraction, true);     // 한 판짜리: 남은 불을 알리기·정전 내내 보인다
             else if (Phase != HousePhase.Day3 && Phase != HousePhase.Outside && Phase != HousePhase.After) ui.SetFireBar(0f, false);
@@ -1496,7 +1661,7 @@ namespace Majungbul.House
             if (SliceClockOn && UpdateSliceFire()) return;
             if (Phase == HousePhase.Day3) { UpdateChase(); if (Phase == HousePhase.Day3) UpdateNight(); }
             else if (Phase == HousePhase.Outside) UpdateNight();
-            else if (Phase == HousePhase.Blackout) UpdatePull();
+            else if (Phase == HousePhase.Blackout) { UpdatePull(); if (Phase == HousePhase.Blackout) UpdateDanger(); }
             else if (Phase == HousePhase.After) UpdateFire();
         }
 
@@ -1815,6 +1980,17 @@ namespace Majungbul.House
             if (!quiet && !_told.Contains(key)) { _told.Add(key); ui.Say(prop.TextFor(_stage)); }
             CheckChanged(prop);
 
+            // 첫날: 아이가 앞의 소리 쪽으로 걸어가는 중에 다른 물건을 울리면, 예전에는 아이가 방향을 바꿔 앞의 물건이 세어지지 않았다
+            // (제작자: "하나 누르고 바로 다음 거 누르면 씹힌다", 12/13). 이제 앞의 물건에 먼저 들르고 그다음에 이 물건으로 간다.
+            if (Phase == HousePhase.Day1 && child.State == HouseChild.ChildState.Going && _day1Going != null && _day1Going != prop && !SpentTonight(prop))
+            {
+                _queuedNoise = prop;
+                // 알림 글은 띄우지 않는다(12/14 제작자: "아이가 나중에 온다는 글이 마음에 안 든다"). 소리 고리 연출만 보인다
+                if (fx != null && noiseFeedback != NoiseFeedback.None)
+                    fx.Play(noiseFeedback, HouseActor.CellToWorld(prop.Cell), child.transform, false);
+                return;
+            }
+
             // 아이가 이 소리를 듣고 오는가. 결과를 연출에만 알려 준다(연출이 규칙을 바꾸지 않는다).
             // 한 밤에 한 번(ADR 0011): 아이가 실제로 돌아본 물건만 쓴 것으로 치고, 쓴 물건에는 다시 오지 않는다.
             // 지금 두드리고 있는 창·문 자체를 흔드는 것으로는 아이를 돌려세울 수 없다.
@@ -1828,6 +2004,7 @@ namespace Majungbul.House
             {
                 ShowEmote(child, Emote.Alert, alertSeconds);              // 아이가 들었다
                 _childGoingTo = prop;
+                if (Phase == HousePhase.Day1) _day1Going = prop;        // 첫날 줄 세우기용(길 안내가 _childGoingTo를 지우므로 따로 둔다)
                 RefreshGuide();
             }
             // 눌렀을 때의 결과를 한 줄로 알린다(ADR 0020). 아이가 화면 밖에 있으면 "!"가 보이지 않기 때문이다
@@ -1865,7 +2042,21 @@ namespace Majungbul.House
             {
                 case HousePhase.Day1:
                     Notice(prop.Id);
+                    _day1Going = null;
                     if (prop.Kind == HousePropKind.Door) PeekDoor(prop);
+                    if (_queuedNoise != null)                           // 걸어오는 동안 울린 다음 물건으로 이어서 간다
+                    {
+                        var next = _queuedNoise;
+                        _queuedNoise = null;
+                        if (!SpentTonight(next) && ChildListens(next) && child.GoTo(next.Cell, () => OnChildArrived(next)))
+                        {
+                            if (BudgetApplies) _budget.Spend(next.Id);
+                            ShowEmote(child, Emote.Alert, alertSeconds);
+                            _day1Going = next;
+                            return;
+                        }
+                        ui.ShowNotice("다음 소리는 아이에게 들리지 않았다", false, noticeSeconds);
+                    }
                     child.ReturnToSeat(2f, CheckDay1Done);
                     return;
 
@@ -2135,13 +2326,13 @@ namespace Majungbul.House
             switch (Phase)
             {
                 case HousePhase.Prologue: return _titleMusic ? "bgm_title" : null;
-                case HousePhase.Blackout: return musicDuringBlackout ? "bgm_game" : null;
+                case HousePhase.Blackout: return musicDuringBlackout ? blackoutMusicId : null;
                 case HousePhase.Day3:
                 case HousePhase.Outside: return musicDuringChase ? "bgm_game" : null;
                 case HousePhase.After: return _lanternLit ? "bgm_end" : _childCalled ? "bgm_child" : null;
                 case HousePhase.Ending: return "bgm_end";
                 case HousePhase.Cutscene: return _musicWanted;
-                default: return "bgm_game";
+                default: return houseMusicId;
             }
         }
 
@@ -2150,6 +2341,12 @@ namespace Majungbul.House
             if (music == null) return;
             if (Phase != HousePhase.Cutscene) _musicWanted = MusicIdFor();
             float step = musicVolume * Time.unscaledDeltaTime / Mathf.Max(0.05f, musicFade);
+            if (_hush > 0f)                                             // 조용한 순간(ADR 0030): 곡을 빠르게 줄이고 그동안 키우지 않는다
+            {
+                _hush -= Time.unscaledDeltaTime;
+                music.volume = Mathf.MoveTowards(music.volume, 0f, step * 4f);
+                return;
+            }
             if (_musicWanted != _musicPlaying)
             {
                 // 하던 곡을 줄인 뒤 바꾼다
@@ -2158,6 +2355,8 @@ namespace Majungbul.House
                 music.Stop();
                 _musicPlaying = _musicWanted;
                 var clip = Clip(_musicPlaying, null);
+                if (clip == null && _musicPlaying != null && (_musicPlaying == houseMusicId || _musicPlaying == blackoutMusicId))
+                    clip = Clip("bgm_game", null);                      // 새 곡 파일이 아직 없으면 예전 집 안 곡(ADR 0030)
                 music.clip = clip;
                 music.loop = true;
                 if (clip != null) music.Play();

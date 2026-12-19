@@ -24,7 +24,7 @@ public static class HouseSceneBuilder
     // 그림·소리 파일이 있으면 그것을 쓰고, 없으면 도형·코드 생성 소리를 그대로 쓴다(docs/art-plan.md 7절, docs/audio-plan.md 7절).
     const string ArtPropsDir = "Assets/Art/Props";      // <소품 id>.png (문은 door.png, 창은 window.png로도 찾는다)
     const string ArtActorsDir = "Assets/Art/Actors";    // player|child|watcher _down|_left|_right|_up .png (_down이 있어야 쓴다), 걷기 _w1·_w2, 아이 앉기 child_sit
-    const string ArtTilesDir = "Assets/Art/Tiles";      // floor_tatami|floor_wood|floor_tile|floor_entrance|grass|wall_top|wall_front .png
+    const string ArtTilesDir = "Assets/Art/Tiles";      // floor_tatami|floor_wood|floor_corridor|floor_sill_h|floor_sill_v|floor_tile|floor_entrance|grass|wall_top|wall_front|wall_edge_l|r|t|floor_shade .png
     const string ArtUiDir = "Assets/Art/UI";                 // title.png (타이틀 배경 640×360)
     const string ArtFxDir = "Assets/Art/Fx";                 // emote_alert|emote_question|emote_dots .png (머리 위 표시)
     const string ArtPortraitsDir = "Assets/Art/Portraits";   // player|child|watcher .png (대사 창 상반신)
@@ -33,10 +33,10 @@ public static class HouseSceneBuilder
     const string BodyFontPath = "Assets/Fonts/GowunBatang-Regular.ttf";      // 본문 글꼴(ADR 0019). 없으면 Galmuri11   // 있으면 제목·결말 이름 글꼴로 쓴다(docs/research/assets.md)
     const string FontPath = "Assets/Fonts/Galmuri11.ttf";    // 픽셀 글꼴. 메뉴·목표·안내에 쓴다(ADR 0024, docs/research/assets.md)
     const int ArtPixelsPerUnit = 32;
-    const float GlobalLight = 0.26f;                         // 전등이 꺼진 곳의 밝기(ADR 0015에서 0.12, ADR 0020에서 0.3: 너무 어두워 가구가 보이지 않았다)
-    const float PlayerLightRadius = 6.5f;                    // 주인공 둘레를 비추는 빛의 반지름(칸). ADR 0020에서 3.6 → 6.5
+    const float GlobalLight = 0.12f;                         // 전등이 꺼진 곳의 밝기(ADR 0015에서 0.12, ADR 0020에서 0.3: 너무 어두워 가구가 보이지 않았다, ADR 0030에서 0.17 → 0.12: 덜 무섭다는 피드백. 벽·바닥 그림은 ADR 0031에서 밝기 차이를 키웠다)
+    const float PlayerLightRadius = 4.8f;                    // 주인공 둘레를 비추는 빛의 반지름(칸). ADR 0020에서 3.6 → 6.5, ADR 0030에서 5.2 → 4.8
     const float PlayerLightInner = 2.2f;                     // 이 반지름 안은 고르게 밝다
-    const float PlayerLightIntensity = 0.9f;
+    const float PlayerLightIntensity = 0.85f;                // ADR 0030에서 0.9 → 0.85
     static readonly string[] AudioDirs = { "Assets/Audio/Sfx", "Assets/Audio/Ambience", "Assets/Audio/Music" };
     static readonly string[] AudioExts = { ".wav", ".ogg", ".mp3" };
     static readonly string[] FacingNames = { "down", "left", "right", "up" };   // Dir4 순서
@@ -242,12 +242,26 @@ public static class HouseSceneBuilder
                 var wallArt = border ? null : Art(ArtTilesDir, front ? "wall_front" : "wall_top");
                 if (wallArt != null) ArtTile("Wall", tiles, wallArt, center, 1);
                 else Shape("Wall", tiles, _square, center, Vector2.one, border ? C(0.06f, 0.07f, 0.06f) : C(0.10f, 0.09f, 0.08f), 1);
+                if (!border)                                                             // 벽 윤곽선(ADR 0031): 옆·위 칸이 벽이 아닌 쪽에 밝은 선
+                {
+                    if (!WallLike(map, x - 1, y)) Overlay("WallEdge", tiles, "wall_edge_l", center, 2);
+                    if (!WallLike(map, x + 1, y)) Overlay("WallEdge", tiles, "wall_edge_r", center, 2);
+                    if (!WallLike(map, x, y + 1)) Overlay("WallEdge", tiles, "wall_edge_t", center, 2);
+                }
             }
             else if (ch == 'S') Shape("Shed", tiles, _square, center, Vector2.one, C(0.17f, 0.13f, 0.10f), 1);
             else
             {
                 bool outside = ch == ',' || IsOutsideMarker(map, c) || (ch == '=' && !InHouse(x, row));
-                var floorArt = Art(ArtTilesDir, FloorKind(x, row, outside));
+                string kind = FloorKind(x, row, outside);
+                if (!outside && ch != 'w' && InHouse(x, row) && Rooms.NameAt(x, row) == null)   // 방에 속하지 않는 집 안 칸 = 벽 사이의 문틈(ADR 0031)
+                {
+                    bool sideways = map.TileAt(new Cell(x, y + 1)) == '#' && map.TileAt(new Cell(x, y - 1)) == '#';   // 세로 벽에 난 문틈
+                    string sill = sideways ? "floor_sill_v" : "floor_sill_h";
+                    if (Art(ArtTilesDir, sill) != null) kind = sill;
+                }
+                var floorArt = Art(ArtTilesDir, kind);
+                if (!border && map.TileAt(new Cell(x, y + 1)) == '#') Overlay("WallShade", tiles, "floor_shade", center, 1);   // 벽 앞면 바로 아래의 그림자
                 if (floorArt != null) ArtTile("Floor", tiles, floorArt, center, 0);
                 else Shape("Floor", tiles, _square, center, Vector2.one * 0.98f, FloorColor(x, row, outside), 0);
             }
@@ -340,7 +354,7 @@ public static class HouseSceneBuilder
         var endings = new Object[] { Art(ArtUiDir, "ending_farewell"), Art(ArtUiDir, "ending_stolen"), Art(ArtUiDir, "ending_gaveway"), Art(ArtUiDir, "ending_fireout") };
         SetArray(ui, "endingArt", endings);                                  // 결말 그림 4장(없는 것은 비워 둔다)
         // 놀람·컷인 그림(ADR 0021): 0 얼굴, 1 창밖의 형체, 2 뻗는 손. 도트가 아닌 그림이라 UI 그림처럼 부드럽게 가져온다
-        var scares = new Object[] { UiPicture("scare_face"), UiPicture("cg_window"), UiPicture("scare_reach") };
+        var scares = new Object[] { UiPicture("scare_face", true), UiPicture("cg_window", true), UiPicture("scare_reach", true) };   // 해상도를 낮춘 도트풍 그림(ADR 0030): 점이 번지지 않게
         SetArray(ui, "scareArt", scares);
         SetSkin(ui, "titleLogo", "title_logo", 0, 0, 0, 0);                  // 타이틀 로고(tools/art/draw_logo.py)
         // UI 한 벌(ADR 0017·0018, tools/art/draw_ui.py). 9조각 테두리는 왼쪽·아래·오른쪽·위 순서(그림 픽셀)
@@ -574,11 +588,26 @@ public static class HouseSceneBuilder
         return false;
     }
 
+    /// <summary>벽 윤곽선을 그릴 때 벽으로 치는 칸: 벽, 그리고 벽에 박힌 창·문(그 사이에는 선을 긋지 않는다).</summary>
+    static bool WallLike(GridMap map, int x, int y)
+    {
+        if (x < 0 || y < 0 || x >= map.Width || y >= map.Height) return true;
+        char ch = map.TileAt(new Cell(x, y));
+        return ch == '#' || ch == 'w' || ch == 'D' || ch == 'E';
+    }
+
+    /// <summary>타일 위에 얹는 투명 그림(벽 윤곽선·벽 아래 그림자). 그림 파일이 없으면 아무것도 하지 않는다.</summary>
+    static void Overlay(string name, Transform parent, string art, Vector2 center, int order)
+    {
+        var sprite = Art(ArtTilesDir, art);
+        if (sprite != null) ArtTile(name, parent, sprite, center, order);
+    }
+
     /// <summary>바닥 그림 파일 이름(Assets/Art/Tiles). 구역 나눔은 FloorColor와 같다.</summary>
     static string FloorKind(int x, int row, bool outside)
     {
         if (outside) return "grass";
-        if (row == 15 || row == 16) return "floor_wood";                               // 복도
+        if (row == 15 || row == 16) return File.Exists(ArtTilesDir + "/floor_corridor.png") ? "floor_corridor" : "floor_wood";   // 복도(ADR 0031: 방 마루와 다른 바닥)
         if (row >= 18 && x >= 32 && x <= 36) return "floor_entrance";                  // 현관
         if (row <= 13 && x >= 16 && x <= 20) return "floor_tile";                      // 욕실
         if (row >= 18 && x >= 38) return "floor_tile";                                 // 다용도실
@@ -778,17 +807,17 @@ public static class HouseSceneBuilder
     }
 
     /// <summary>Assets/Art/UI의 그림 한 장(png 또는 jpg)을 매끈한 UI 그림으로 가져온다. 없으면 null.</summary>
-    static Sprite UiPicture(string name)
+    static Sprite UiPicture(string name, bool point = false)
     {
         foreach (var ext in new[] { ".png", ".jpg" })
         {
-            var sprite = UiSkin(ArtUiDir + "/" + name + ext, 0, 0, 0, 0);
+            var sprite = UiSkin(ArtUiDir + "/" + name + ext, 0, 0, 0, 0, point);
             if (sprite != null) return sprite;
         }
         return null;
     }
 
-    static Sprite UiSkin(string path, int left, int bottom, int right, int top)
+    static Sprite UiSkin(string path, int left, int bottom, int right, int top, bool point = false)
     {
         if (!File.Exists(path)) return null;
         var imp = AssetImporter.GetAtPath(path) as TextureImporter;
@@ -800,7 +829,7 @@ public static class HouseSceneBuilder
         imp.spriteBorder = new Vector4(left, bottom, right, top);
         imp.mipmapEnabled = false;
         imp.alphaIsTransparency = true;
-        imp.filterMode = FilterMode.Bilinear;                               // 매끈한 그림(도트 그림이 아니다)
+        imp.filterMode = point ? FilterMode.Point : FilterMode.Bilinear;    // 매끈한 그림. point는 해상도를 낮춘 도트풍 그림(ADR 0030)
         imp.textureCompression = TextureImporterCompression.Uncompressed;
         imp.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Sprite>(path);

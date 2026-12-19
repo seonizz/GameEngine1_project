@@ -58,7 +58,7 @@ namespace UnityEngine {
 namespace UnityEngine.UI {
   public class CanvasScaler : Behaviour { public enum ScaleMode { ScaleWithScreenSize } public ScaleMode uiScaleMode; public Vector2 referenceResolution; public float matchWidthOrHeight; }
   public class Graphic : Behaviour { public Color color; public bool raycastTarget; }
-  public class Text : Graphic { public float lineSpacing; public float preferredWidth => 0; public Font font; public int fontSize; public TextAnchor alignment; public string text; public HorizontalWrapMode horizontalOverflow; public VerticalWrapMode verticalOverflow; }
+  public class Text : Graphic { public float lineSpacing; public float preferredWidth => 0; public float preferredHeight => 0; public Font font; public int fontSize; public TextAnchor alignment; public string text; public HorizontalWrapMode horizontalOverflow; public VerticalWrapMode verticalOverflow; }
   public class Shadow : Behaviour { public Color effectColor; public Vector2 effectDistance; } public class Image : Graphic { public bool fillCenter; public enum Type { Simple, Sliced } public Type type; public Sprite sprite; public bool preserveAspect; } public class RawImage : Graphic { public Texture texture; } public class Outline : Behaviour { public Color effectColor; }
 }
 namespace UnityEngine.InputSystem.Controls {
@@ -94,7 +94,7 @@ namespace UnityEditor {
   using UnityEngine;
   public class MenuItem : System.Attribute { public MenuItem(string s){} }
   public static class EditorUtility { public static bool DisplayDialog(string a,string b,string c,string d)=>true; }
-  public static class AssetDatabase { public static void ImportAsset(string p){} public static T LoadAssetAtPath<T>(string p) where T:Object=>default(T); public static bool DeleteAsset(string p)=>true; public static bool CopyAsset(string a,string b)=>true; public static void Refresh(){} }
+  public static class AssetDatabase { public static void ImportAsset(string p){} public static string GetAssetPath(Object o)=>""; public static T LoadAssetAtPath<T>(string p) where T:Object=>default(T); public static bool DeleteAsset(string p)=>true; public static bool CopyAsset(string a,string b)=>true; public static void Refresh(){} }
   public class EditorBuildSettingsScene { public string path; public EditorBuildSettingsScene(string p,bool e){path=p;} }
   public static class EditorBuildSettings { public static EditorBuildSettingsScene[] scenes; }
   public static class Selection { public static GameObject activeGameObject; }

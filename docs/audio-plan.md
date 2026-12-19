@@ -97,6 +97,8 @@
 |---|---|---|---|---|
 | bgm_title | `Assets/Audio/Music/bgm_title.ogg` | 27초 반복 | 스테레오 OGG | ElevenLabs |
 | bgm_game | `Assets/Audio/Music/bgm_game.ogg` | 48초 반복 | 스테레오 OGG | 코드 합성(`python3 tools/audio/synth_bgm_game.py out.wav`) |
+| bgm_unease | `Assets/Audio/Music/bgm_unease.ogg` | 64초 반복 | 스테레오 OGG | 코드 합성(`python3 tools/audio/synth_bgm_tension.py <폴더>`), 한 판짜리 알리기 곡(ADR 0030) |
+| bgm_tension | `Assets/Audio/Music/bgm_tension.ogg` | 48초 반복 | 스테레오 OGG | 같은 스크립트, 정전 곡(ADR 0030) |
 | bgm_child | `Assets/Audio/Music/bgm_child.ogg` | 27초 반복 | 스테레오 OGG | ElevenLabs |
 | bgm_end | `Assets/Audio/Music/bgm_end.ogg` | 27초 반복(뒤 7초가량 무음) | 스테레오 OGG | ElevenLabs |
 | ui_move | `Assets/Audio/Sfx/ui_move.wav` | 0.48초 | 모노 WAV | ElevenLabs |
@@ -107,6 +109,7 @@
 | ignite | `Assets/Audio/Sfx/ignite.wav` | 2.0초 | 스테레오 WAV | ElevenLabs |
 | heartbeat | `Assets/Audio/Sfx/heartbeat.wav` | 0.6초 | 모노 WAV | ElevenLabs |
 
+- 구간별 음악(ADR 0030 이후 한 판짜리): 알리기 bgm_unease → 정전 bgm_tension(심장 소리와 함께, 큰 순간에는 6초 끊김). 아래는 그 전의 배치.
 - 구간별 음악: 타이틀·서사 카드 bgm_title → 오프닝 컷신은 풀벌레 소리만 → 첫날~15일 bgm_game(정전 중 끔) → 사흘째 쫓기는 동안 없음(심장 소리) → 반전 직후 없음 → 아이를 부르면 bgm_child → 등롱이 켜지면 bgm_end, 결말 화면까지.
 - 10절의 결정 대기 3번(서사 카드에 음악)은 "타이틀 곡을 카드까지 튼다"로 정했다(Claude 제안, 제작자 확인 필요).
 - 2026-12-01 갱신(ADR 0018): 음악 4곡을 ACE-Step 1.5 곡(42~56초 반복)으로 바꾸고, amb_night(`Assets/Audio/Ambience/`)·ring·chime·water·breaker·photo_stand·sting·door·step을 ElevenLabs 파일로 넣었다. 아래 줄에서 코드 소리로 남은 것은 static과 찻잔, 대사 틱뿐이다.
