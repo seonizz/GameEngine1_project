@@ -58,12 +58,19 @@ namespace Majungbul.House
             else if (_mode == LookMode.AtActor && _lookActor != null) SetFacing(Dir4Util.Toward(Cell, _lookActor.Cell, Facing));
         }
 
-        /// <summary>goal 칸까지 최단 경로로 걷는다. 길이 막히면 잠시 기다렸다 다시 찾는다.</summary>
-        public void WalkTo(Cell goal, Action onArrive)
+        /// <summary>
+        /// goal 칸까지 최단 경로로 걷는다. 길이 막히면 잠시 기다렸다 다시 찾는다.
+        /// avoidPlayer: 마지막 걸음을 디딜 칸에 주인공이 서 있으면 그 앞 칸에서 멈추고 도착한 것으로 친다(주인공은 칸을 막지 않아서,
+        /// 이 검사가 없으면 두 사람이 한 칸에 겹쳐 선다). 지나가는 길에 주인공의 칸을 밟는 것은 막지 않는다(좁은 문틈).
+        /// </summary>
+        public void WalkTo(Cell goal, Action onArrive, bool avoidPlayer = false)
         {
             StopWalk();
-            _walk = StartCoroutine(WalkRoutine(goal, onArrive));
+            _walk = StartCoroutine(WalkRoutine(goal, onArrive, avoidPlayer));
         }
+
+        /// <summary>주인공이 서 있는 칸. 주인공이 연결되지 않았으면 지도 밖의 칸.</summary>
+        protected Cell PlayerCell => player != null ? player.Cell : new Cell(-1, -1);
 
         public void StopWalk()
         {
@@ -71,13 +78,14 @@ namespace Majungbul.House
             _walk = null;
         }
 
-        IEnumerator WalkRoutine(Cell goal, Action onArrive)
+        IEnumerator WalkRoutine(Cell goal, Action onArrive, bool avoidPlayer)
         {
             Cell next;
             while (Cell != goal)
             {
                 if (!IsMoving)
                 {
+                    if (avoidPlayer && Cell != PlayerCell && Map.TryNextStep(Cell, goal, out next) && next == goal && goal == PlayerCell) break;
                     if (Map.TryNextStep(Cell, goal, out next) && Map.IsWalkable(next)) TryStepTo(next);
                     else { yield return new WaitForSeconds(0.3f); continue; }
                 }

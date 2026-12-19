@@ -38,7 +38,7 @@ namespace Majungbul.House
         /// <summary>target 옆으로 가서 바라본다. 갈 수 없으면 false.</summary>
         public bool GoTo(Cell target, Action onArrive)
         {
-            if (Map == null || !Map.TryNearestNeighbor(target, Cell, out var stand, out _)) return false;
+            if (Map == null || !Map.TryNearestNeighbor(target, Cell, PlayerCell, out var stand, out _)) return false;   // 주인공이 선 칸은 피한다
             CancelReturn();
             SetResting(false);
             State = ChildState.Going;
@@ -47,7 +47,7 @@ namespace Majungbul.House
                 LookAtCell(target);
                 State = ChildState.Looking;
                 onArrive?.Invoke();
-            });
+            }, true);
             return true;
         }
 
@@ -82,7 +82,7 @@ namespace Majungbul.House
             yield return new WaitForSeconds(delay);
             State = ChildState.Returning;
             bool done = false;
-            WalkTo(Seat, () => done = true);
+            WalkTo(Seat, () => done = true, true);                  // 자리에 주인공이 서 있으면 그 옆에 앉는다
             while (!done) yield return null;
             Face(Dir4.Up);
             SetResting(true);

@@ -285,6 +285,28 @@ namespace Majungbul.Core
         }
 
         /// <summary>
+        /// 위와 같되 avoid 칸(주인공이 서 있는 칸)에는 서지 않는다. target 옆에 설 수 있는 칸이 avoid뿐이면 그 칸을 돌려준다
+        /// (그때는 걷는 쪽이 한 칸 앞에서 멈춘다. HouseNpc.WalkTo의 avoidPlayer).
+        /// </summary>
+        public bool TryNearestNeighbor(Cell target, Cell from, Cell avoid, out Cell best, out int length)
+        {
+            best = from; length = int.MaxValue;
+            bool onlyAvoid = false; int avoidLen = int.MaxValue;
+            for (int i = 0; i < 4; i++)
+            {
+                var n = target + Dir4Util.Delta((Dir4)i);
+                if (n == from) { best = from; length = 0; return true; }
+                if (!IsWalkable(n) || !TryPathLength(from, n, out int len)) continue;
+                if (n == avoid) { onlyAvoid = true; avoidLen = len; continue; }
+                if (len < length) { best = n; length = len; }
+            }
+            if (length != int.MaxValue) return true;
+            if (!onlyAvoid) return false;
+            best = avoid; length = avoidLen;
+            return true;
+        }
+
+        /// <summary>
         /// from에서 goal까지 최단 경로의 첫 걸음. goal 칸 자체는 막혀 있어도 도착점으로 인정한다
         /// (사람이 서 있는 칸·가구 칸으로 "다가가기"). 경로가 없거나 이미 도착했으면 false.
         /// </summary>

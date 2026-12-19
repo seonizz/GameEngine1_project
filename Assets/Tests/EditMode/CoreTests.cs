@@ -167,6 +167,21 @@ namespace Majungbul.Tests
             Assert.AreEqual(new Cell(3, 1), best);              // 이미 옆이면 그 자리
             Assert.AreEqual(0, len);
         }
+
+        [Test]
+        public void 주인공이_선_칸은_피해서_가구_옆_칸을_고른다()
+        {
+            var m = new GridMap(Map, "T");                      // T는 (3,2). 옆 칸은 아래 (3,1)과 위 (3,3)
+            Assert.IsTrue(m.TryNearestNeighbor(new Cell(3, 2), new Cell(1, 1), new Cell(3, 1), out var best, out int len));
+            Assert.AreEqual(new Cell(3, 3), best);              // 가까운 (3,1)에 주인공이 있으면 돌아서 위쪽 칸으로
+            Assert.AreEqual(4, len);
+            m.SetBlocked(new Cell(3, 3), true);
+            Assert.IsTrue(m.TryNearestNeighbor(new Cell(3, 2), new Cell(1, 1), new Cell(3, 1), out best, out len));
+            Assert.AreEqual(new Cell(3, 1), best);              // 설 칸이 그 칸뿐이면 그 칸을 돌려준다(걷는 쪽이 한 칸 앞에서 멈춘다)
+            Assert.AreEqual(2, len);
+            Assert.IsTrue(m.TryNearestNeighbor(new Cell(3, 2), new Cell(1, 1), new Cell(5, 3), out best, out len));
+            Assert.AreEqual(new Cell(3, 1), best);              // 주인공이 다른 데 있으면 예전과 같다
+        }
     }
 
     public class EndingRuleTests
