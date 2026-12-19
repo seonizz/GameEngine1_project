@@ -55,3 +55,11 @@ Thumbs.db
 /.scratch/audio-old/
 /.scratch/captures/
 /Claude outputs/
+
+# 트레일러 영상과 녹화 프레임, 제출 묶음(용량이 커서 저장소에 올리지 않는다. 만드는 스크립트는 tools/trailer/)
+/Trailer/
+/제출/
+/.scratch/trailer/
+/.scratch/b58x/
+/.scratch/b60x/
+/.scratch/HouseTrailerRecorder.cs

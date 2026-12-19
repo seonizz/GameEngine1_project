@@ -119,7 +119,7 @@ namespace Majungbul.House
         [SerializeField] float candleFull = 88f;        // 불이 가득일 때 초의 높이(화면 단위)
         [SerializeField] float candleMin = 16f;         // 불이 다 됐을 때 남는 높이
         [SerializeField] float goalShowSeconds = 4.5f;  // 할 일이 바뀐 뒤 위쪽 가운데에 떠 있는 시간(초)
-        // 키 안내(오른쪽 아래, ADR 0030): 키 모양 + 하는 일. 처음 필요한 순간에 잠깐 떴다가 사라진다
+        // 키 안내(오른쪽 아래, ADR 0029 6행): 키 모양 + 하는 일. 처음 필요한 순간에 잠깐 떴다가 사라진다
         const int KeyHintSlots = 3;
         Text _lastKeyText;
         CanvasGroup _keyHintGroup;
@@ -163,6 +163,21 @@ namespace Majungbul.House
         Text _pauseChapter;
         readonly Text[] _helpLines = new Text[6];
         readonly Image[] _helpDots = new Image[6];
+        readonly Image[] _legendSwatches = new Image[8];
+        readonly Text[] _legendTexts = new Text[8];
+
+        /// <summary>도움말 아래쪽의 지도 색 설명(최대 8칸). colors와 names는 같은 길이.</summary>
+        public void SetMinimapLegend(Color[] colors, string[] names)
+        {
+            for (int i = 0; i < _legendSwatches.Length; i++)
+            {
+                bool on = colors != null && names != null && i < colors.Length && i < names.Length;
+                if (_legendSwatches[i] == null) continue;
+                _legendSwatches[i].gameObject.SetActive(on);
+                _legendTexts[i].text = on ? names[i] : "";
+                if (on) _legendSwatches[i].color = new Color(colors[i].r, colors[i].g, colors[i].b, 1f);
+            }
+        }
         float _flashA, _flashFade = 1f, _scareLeft;
         const string AccentHex = "#D64A33";                                  // Accent와 같은 색(글 안에서 색을 나눌 때)
         static readonly Color Accent = new Color(0.84f, 0.29f, 0.20f);       // 불씨 빨강(강조는 이 색 하나. ADR 0024)
@@ -171,6 +186,7 @@ namespace Majungbul.House
         Text _goalHint, _pipText, _nameText, _msgArrow;
         string _goalTitle = "";
         bool _hudOn = true, _arrowOn;
+        bool _clean;                    // 녹화용(HouseTrailerRecorder의 F11): 글·지도·불씨 선·대사 창을 화면에서만 감춘다. 진행·입력은 그대로다
         float _goalShown, _goalFlash;
         Vector2 _arrowDir;
         [SerializeField] Sprite titleArt;               // 타이틀 배경 그림(씬 빌더가 Assets/Art/UI/title.png를 연결. 없으면 검은 바탕)
@@ -486,7 +502,7 @@ namespace Majungbul.House
 
             // 도움말 창(타이틀과 일시 정지가 함께 쓴다): 키 모양과 설명 줄, 아래에 규칙 몇 줄
             // ADR 0021: 왼쪽에 조작, 오른쪽에 이 집의 규칙(한 줄에 하나씩). 가운데 가는 선으로 나눈다
-            _helpWin = Panel(root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-450, -250), new Vector2(450, 250));
+            _helpWin = Panel(root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-450, -310), new Vector2(450, 310));   // 12/13: 아래에 지도 색 설명을 넣으려고 높이를 500 → 620
             // 창 뒤를 어둡게 덮는다(타이틀에서 열면 로고·메뉴가 창에 비쳐 보였다. 12/4 Unity에서 확인)
             var helpShade = Node(_helpWin.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-2000, -2000), new Vector2(2000, 2000)).AddComponent<Image>();
             helpShade.color = new Color(0f, 0f, 0.01f, 0.8f);
@@ -511,6 +527,20 @@ namespace Majungbul.House
                 _helpDots[i] = Icon(_helpWin.transform, cursorSprite, new Vector2(0, 1), new Vector2(448, -164 - i * 44), 0.7f);
                 _helpLines[i] = Label(_helpWin.transform, "", 16, TextAnchor.UpperLeft, new Color(Ink.r, Ink.g, Ink.b, 0.86f), new Vector2(0, 1), new Vector2(0, 1), new Vector2(468, -194 - i * 44), new Vector2(860, -152 - i * 44));
                 _helpLines[i].lineSpacing = 1.15f;
+            }
+            // 지도(M) 색 설명: 칸 하나 + 뜻. 색과 글은 HouseFlow가 SetMinimapLegend로 넣는다(미니맵 색과 한곳에서 맞춘다)
+            var legendRule = Node(_helpWin.transform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(64, -432), new Vector2(-64, -431)).AddComponent<Image>();
+            legendRule.color = new Color(GoldText.r, GoldText.g, GoldText.b, 0.28f);
+            legendRule.raycastTarget = false;
+            Px(Label(_helpWin.transform, Spaced("지도 (M)"), 15, TextAnchor.MiddleLeft, GoldText, new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -472), new Vector2(400, -446)), 22);
+            for (int i = 0; i < _legendSwatches.Length; i++)
+            {
+                float x = 64 + (i % 4) * 196, y = -508 - (i / 4) * 38;
+                var sw = Node(_helpWin.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, y - 7), new Vector2(x + 14, y + 7)).AddComponent<Image>();
+                sw.raycastTarget = false;
+                _legendSwatches[i] = sw;
+                _legendTexts[i] = Label(_helpWin.transform, "", 15, TextAnchor.MiddleLeft, new Color(Ink.r, Ink.g, Ink.b, 0.86f), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x + 24, y - 14), new Vector2(x + 190, y + 14));
+                sw.gameObject.SetActive(false);
             }
             Keycap(_helpWin.transform, new Vector2(1, 0), new Vector2(-142, 38), "E");
             Label(_helpWin.transform, "돌아가기", 15, TextAnchor.MiddleLeft, Dim, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-118, 22), new Vector2(-24, 54));
@@ -630,6 +660,18 @@ namespace Majungbul.House
                 bool on = i < lines.Length && lines[i].Trim() != "";
                 if (_helpLines[i] != null) _helpLines[i].text = on ? lines[i].Trim() : "";
                 if (_helpDots[i] != null) _helpDots[i].enabled = on && cursorSprite != null;
+            }
+            // 두 줄로 넘어가는 규칙이 다음 규칙과 겹쳤다(12/14 Unity 확인). 줄마다 실제 높이만큼 내려 놓는다
+            float y = -152f;
+            for (int i = 0; i < _helpLines.Length; i++)
+            {
+                if (_helpLines[i] == null || _helpLines[i].text == "") continue;
+                var rt = (RectTransform)_helpLines[i].transform;
+                float h = Mathf.Max(24f, _helpLines[i].preferredHeight);
+                rt.offsetMax = new Vector2(860f, y);
+                rt.offsetMin = new Vector2(468f, y - h);
+                if (_helpDots[i] != null) ((RectTransform)_helpDots[i].transform).anchoredPosition = new Vector2(448f, y - 12f);
+                y -= h + 12f;
             }
         }
 
@@ -837,7 +879,7 @@ namespace Majungbul.House
         void UpdateHud()
         {
             float dt = Time.unscaledDeltaTime;
-            bool hudFree = _hudOn && !_title.activeSelf && !_pause.activeSelf;
+            bool hudFree = _hudOn && !_clean && !_title.activeSelf && !_pause.activeSelf;
             bool noticeOn = _noteRoutine != null;                           // 알림이 떠 있는 동안 목표 글은 기다린다(같은 자리에 글 하나만)
             if (hudFree && !noticeOn && !MessageOpen && !ChoiceOpen) _goalLeft = Mathf.Max(0f, _goalLeft - dt);   // 대사·일시 정지·알림 중에는 시간을 세지 않는다
             bool show = hudFree && !noticeOn && _goalTitle != "" && _goalLeft > 0f;
@@ -857,7 +899,7 @@ namespace Majungbul.House
             if (_promptWave != null && _promptWaveOn)                        // "아이 부르기" 옆의 소리 표시: ) → )) → )))
                 _promptWave.text = new string(')', 1 + (int)(Time.unscaledTime * 3.5f) % 3);
 
-            bool arrow = _arrowOn && _hudOn && !MessageOpen && !ChoiceOpen;
+            bool arrow = _arrowOn && _hudOn && !_clean && !MessageOpen && !ChoiceOpen;
             _goalArrow.enabled = arrow;
             if (arrow)
             {
@@ -901,7 +943,7 @@ namespace Majungbul.House
         public void SetLetterbox(bool on, string hint = "")
         {
             _barOn = on;
-            if (_barHint != null) _barHint.text = on ? (hint ?? "") : "";
+            if (_barHint != null) _barHint.text = on && !_clean ? (hint ?? "") : "";
         }
 
         /// <summary>목표 줄·조작 안내·미니맵을 숨기거나 다시 보인다(컷신 중에는 숨긴다).</summary>
@@ -917,7 +959,37 @@ namespace Majungbul.House
         public void SetHud(bool on)
         {
             _hudOn = on;
-            if (_miniRoot != null) _miniRoot.transform.localScale = on ? Vector3.one : Vector3.zero;
+            if (_miniRoot != null) _miniRoot.transform.localScale = on && !_clean ? Vector3.one : Vector3.zero;
+        }
+
+        /// <summary>
+        /// 녹화용(트레일러): HUD 글·미니맵·불씨 선·키 안내·대사 창·컷신 띠를 화면에서만 감춘다(크기 0). 게임 진행과 입력은 바뀌지 않는다.
+        /// 화면 가득 뜨는 그림(ShowCg·ScareFace)과 암전·번쩍임은 그대로 보인다.
+        /// </summary>
+        public bool CleanHud => _clean;
+        public void SetCleanHud(bool on)
+        {
+            _clean = on;
+            if (on && _barHint != null) _barHint.text = "";
+            if (on) SetPrompt("");
+            ApplyClean();
+        }
+
+        void ApplyClean()
+        {
+            var s = _clean ? Vector3.zero : Vector3.one;
+            if (_emberRoot != null) _emberRoot.transform.localScale = s;
+            if (_candleRoot != null) _candleRoot.transform.localScale = s;
+            if (_promptBox != null) _promptBox.transform.localScale = s;
+            if (_msgBox != null) _msgBox.transform.localScale = s;
+            if (_keyHintGroup != null) _keyHintGroup.transform.localScale = s;
+            if (_barTop != null) { _barTop.localScale = s; _barBottom.localScale = s; }
+            if (_miniRoot != null) _miniRoot.transform.localScale = _hudOn && !_clean ? Vector3.one : Vector3.zero;
+        }
+
+        void LateUpdate()
+        {
+            if (_clean) ApplyClean();                                       // 다른 연출이 크기를 되돌려도 감춘 채로 둔다
         }
 
         void UpdateLetterbox()
@@ -1256,7 +1328,7 @@ namespace Majungbul.House
             for (float t = 0f; t < 2.1f; t += Time.unscaledDeltaTime)
             {
                 float a = t < 0.3f ? t / 0.3f : t < 1.5f ? 1f : 1f - (t - 1.5f) / 0.6f;
-                _roomGroup.alpha = _hudOn ? a : 0f;
+                _roomGroup.alpha = _hudOn && !_clean ? a : 0f;
                 rt.anchoredPosition = _roomHome + new Vector2(0f, 10f * (1f - Mathf.Clamp01(t / 0.3f)));   // 위에서 살짝 내려온다
                 yield return null;
             }
@@ -1286,7 +1358,7 @@ namespace Majungbul.House
             for (float t = 0f; t < total; t += Time.unscaledDeltaTime)
             {
                 float a = t < 0.2f ? t / 0.2f : t < 0.2f + seconds ? 1f : 1f - (t - 0.2f - seconds) / 0.5f;
-                _noteGroup.alpha = _hudOn ? a : 0f;
+                _noteGroup.alpha = _hudOn && !_clean ? a : 0f;
                 rt.anchoredPosition = _noteHome + new Vector2(0f, 8f * (1f - Mathf.Clamp01(t / 0.2f)));
                 yield return null;
             }
@@ -1336,7 +1408,7 @@ namespace Majungbul.House
         public void SetPrompt(string text)
         {
             if (_promptText == null) return;
-            text = (MessageOpen || ChoiceOpen || !_hudOn) ? "" : (text ?? "");
+            text = (MessageOpen || ChoiceOpen || !_hudOn || _clean) ? "" : (text ?? "");
             bool key = text.StartsWith("E ");                                  // E로 할 일이 없는 안내(이미 쓴 물건)는 키 모양 없이 흐리게 보인다(ADR 0026)
             if (key) text = text.Substring(1).TrimStart();                     // "E  살펴보기" → 키 모양 + "살펴보기"
             bool wave = text.EndsWith(" )))");                                 // 아이에게 들리는 물건: 글 뒤에 소리 표시를 붙인다(ADR 0027)

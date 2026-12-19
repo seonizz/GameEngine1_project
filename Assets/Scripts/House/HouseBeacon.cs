@@ -13,6 +13,9 @@ namespace Majungbul.House
         [Header("그림·빛 (씬 빌더가 연결)")]
         [SerializeField] Light2D glow;                 // 물건 둘레를 비추는 빛
         [SerializeField] SpriteRenderer ring;          // 퍼지는 고리
+        /// <summary>녹화용(트레일러): 물건 위의 마름모 표시를 감춘다. 빛과 고리는 그대로다.</summary>
+        public static bool HideMarks;
+
         [SerializeField] Transform markRoot;           // 물건 위의 마름모(오르내린다)
         [SerializeField] SpriteRenderer mark;
         [SerializeField] SpriteRenderer markBack;      // 마름모의 어두운 테두리
@@ -118,12 +121,12 @@ namespace Majungbul.House
                 markRoot.localPosition = new Vector3(0f, markHeight + markBob * (beat - 0.5f) * 2f * _readyK, 0f);
             if (mark != null)
             {
-                mark.enabled = visible;
+                mark.enabled = visible && !HideMarks;
                 mark.color = new Color(tint.r, tint.g, tint.b, _k * Mathf.Lerp(0.6f, 1f, _readyK));
             }
             if (markBack != null)
             {
-                markBack.enabled = visible;
+                markBack.enabled = visible && !HideMarks;
                 markBack.color = new Color(0.05f, 0.05f, 0.08f, _k * 0.9f);
             }
         }
