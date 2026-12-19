@@ -13,7 +13,7 @@
 - `docs/art-plan.md` — 아트 기획(규격 제안, 만들 것 목록, 제작 순서·일정). 초안이며 방향 확정본은 `.scratch/art/art-direction.md`에 쓴다.
 - `docs/audio-plan.md` — 소리 기획(효과음·음악 id 목록, 규격, 일정). 소리 파일 이름은 이 문서의 id를 따른다.
 - `docs/improvement-candidates.md` — 고도화 후보와 결정 상태. `docs/roadmap.md` — 수업 주차에 맞춘 일정과 남은 티켓.
-- `docs/adr/` — 결정 기록(변경 이력의 근거). 0001~0004는 v1·v2 기록(대체됨), 현재 설계는 0005~0029.
+- `docs/adr/` — 결정 기록(변경 이력의 근거). 0001~0004는 v1·v2 기록(대체됨), 현재 설계는 0005~0031.
 - 작성 예정: `docs/research/`(출처가 달린 조사 결과, 에셋은 `docs/research/assets.md`), `GLOSSARY.md`(용어집). 만들기 전까지 코드 이름은 story.md와 아래 용어를 따른다.
 
 ## 환경
@@ -36,6 +36,9 @@
 - HUD(ADR 0027과 그 수정 절): 왼쪽 위 목표 줄과 불 막대는 없다. 남은 불은 화면 아래 가장자리의 불씨 선(`HouseUI.BuildEmberLine`, `fireLine`을 끄면 왼쪽 아래 초 `BuildCandle`. 둘 다 `SetFireBar`가 값을 넣는다), 목표 글은 바뀔 때만 위쪽 가운데에 `goalShowSeconds` 동안, 창 횟수는 초 아래 마름모(`SetWindowCount`), 들리는 물건의 안내 끝 " )))"는 소리 표시를 붙이라는 표시(`SetPrompt`). 첫 독백은 `monoDay13Start`. Unity 미확인.
 - 정리(ADR 0028): 글꼴은 본문 글꼴 하나(`HouseUI.usePixelFont`가 꺼져 있다. `Px()`는 아무 일도 하지 않는다), 창은 옅은 꺾쇠만, 빨강은 선택 표시와 확인 글에만. 결말 글은 `HouseFlow.sliceEnd*`. 끝내기는 `QuitGame()`(편집기에서는 Play 멈춤). Unity 미확인.
 - 한 번에 글 하나(ADR 0029): 위쪽 가운데는 알림과 목표 글이 번갈아 쓴다(알림이 떠 있으면 목표 글은 기다린다, `HouseUI.UpdateHud`). 방 이름은 왼쪽 위. 새 글을 화면에 더할 때는 같은 순간 같은 곳에 다른 글이 뜨지 않는지 먼저 확인한다. 키 안내는 오른쪽 아래(`HouseUI.ShowKeyHint`)에만 둔다.
+- 은은한 공포(ADR 0030): 밝기를 낮추고 화면 가득 뜨는 놀람은 끈다(`blackoutFaceScare`·`pullStartScare`·`peakScares` 모두 꺼짐). 대신 알리기 동안 창밖에 서 있다 사라지는 그것(`HouseFlow.UpdateGlimpse`), 전등 흐려짐(`HouseRoomLights.Dip`), 불이 줄수록 어두워짐(`UpdateGloom` → `HousePost.SetGloom`), 정전 긴장(`BlackoutTension`, 심장 소리), 큰 순간의 음악 끊김(`_hush`). 곡 `bgm_unease`(알리기)·`bgm_tension`(정전)은 `python3 tools/audio/synth_bgm_tension.py`. 갑툭튀는 창 두 번째 순간의 창밖 그림 하나뿐이다(`windowScare`). 놀라게 하는 연출을 더 넣지 않는다. 화면 가득 뜨는 그림 3장(`cg_window`·`scare_face`·`scare_reach`)은 `python3 tools/art/pixelate.py ArtSource/ui-original Assets/Art/UI`로 해상도를 낮춘 도트풍 PNG다. 바닥 길 안내 점(`guideTrail`)은 꺼 둔다. Unity 미확인.
+- 방·복도 경계(ADR 0031): 벽·복도·문지방 타일은 `python3 tools/art/draw_tiles.py Assets/Art/Tiles`로 그린다(밝기와 선으로 구분). 문틈 칸(집 안인데 `Rooms.NameAt`이 null)은 문지방, 복도는 `floor_corridor`, 벽 윤곽선·벽 아래 그림자는 씬 빌더의 `Overlay`. `preview.py`도 같은 규칙이다. Unity 미확인.
+- 트레일러(12/19): 에디터 전용 녹화 `Assets/Scripts/House/HouseTrailerRecorder.cs`(Play 중 F10 → `.scratch/trailer/clip_NN/`에 JPG, 빌드 제외). 조립 스크립트 `tools/trailer/build.py`·`audio.py`, 결과 `Trailer/마중불 트레일러.mp4`. 2판(12/19): F11이 HUD·대사 창·마름모를 화면에서만 감춘다(`HouseUI.SetCleanHud`, `HouseBeacon.HideMarks`), 조립은 `tools/trailer/render2.py`·`audio2.py`, 결과 `Trailer/마중불 트레일러 v2.mp4`. 폴더에 파일이 수천 개라 ffmpeg의 `%06d.jpg` 입력은 멈춘다(파이썬으로 읽어 image2pipe로 넘긴다).
 - 화면 분위기(ADR 0022): 검정 + 붉은 촛불빛(Shadow Corridor 참고). 색·세기는 씬 빌더의 `GlobalLight`와 인물 빛, `HouseRoomLights`, `HousePost`에 있다. UI 그림은 `python3 tools/art/draw_ui.py`로 다시 그린다(ADR 0024: 먹색·뼈색·불씨 빨강, 1픽셀 선. `recolor_ui.py`는 더 쓰지 않는다). 시스템 글자는 픽셀 글꼴(`HouseUI.uiFontAsset`, `Px`), 이야기 글은 바탕체.
 - 공포 그림·로고·HUD(ADR 0021): 화면 가득 뜨는 그림은 `HouseUI.scareArt`(0 얼굴, 1 창밖의 형체, 2 뻗는 손)이고 번쩍은 `ScareFace`, 천천히 뜨는 컷인은 `ShowCg`·`HideCg`. 타이틀 로고는 `python3 tools/art/draw_logo.py <일본어 글꼴> <한글 글꼴>`로 그린 그림(`titleLogo`)이고 제목 글꼴은 타이틀에서만 쓴다. 목표는 한 줄 띠 + 몇 초 뒤 사라지는 도움말 한 줄. 에디터 전용 F7(15일 밤 바로 정전)·F9(화면을 `.scratch/captures/`에 저장).
 - UI(ADR 0017 배치·동작, ADR 0019 생김새: 매끈한 먹색 면 + 샴페인 금색 가는 선, 화면 픽셀과 1:1인 그림, 제목 글꼴 Diphylleia·본문 글꼴 Gowun Batang, 결말 그림 `Assets/Art/UI/ending_*.png`): 그림 한 벌은 `python3 tools/art/draw_ui.py`로 그리고 씬 빌더의 `SetSkin`이 `HouseUI`에 연결한다(9조각 테두리 값은 두 곳을 함께 고친다). 창은 `Panel`, 띠·막대는 `Skinned`, 그림 한 장은 `Icon`, 키 모양은 `Keycap`, 글은 `Label`(그림자 기본)로 만든다. 일시 정지 메뉴 입력은 `HouseUI.PauseTick`이 받고 `HouseFlow.UpdatePause`가 실행한다.
