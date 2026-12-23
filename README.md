@@ -2,15 +2,13 @@
 
 오봉 밤, 마중불을 따라 집으로 돌아온 '나'는 아이에게 보이지 않습니다. 집 안의 물건을 울려 소리로 아이를 이끌고, 정전이 되면 창밖에서 아이를 부르는 '그것'보다 먼저 아이를 차단기까지 데려가야 합니다.
 
-Unity로 만든 2D 민속 공포 어드벤처 게임
+Unity 2D도트 민속 공포 어드벤처 게임입니다.
 
 ## 트레일러
 
 [![마중불 트레일러 미리보기](docs/media/trailer-preview.gif)](docs/media/majungbul-trailer.mp4)
 
 위 그림은 소리 없는 12초 미리보기입니다. 전체 트레일러(70초, 소리 포함)는 [docs/media/majungbul-trailer.mp4](docs/media/majungbul-trailer.mp4)에 있습니다.
-
-게임 화면은 도트 그래픽입니다.
 
 ## 조작
 
